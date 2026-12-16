@@ -7,7 +7,7 @@ import os
 app = Flask(__name__)
 CORS(app)
 
-DATABASE = "smartstudy.db"
+DATABASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "smartstudy.db")
 
 
 # CONNECT TO DATABASE
@@ -304,11 +304,12 @@ def goals():
     return jsonify(dict(result) if result else {"target_hours": 2})
 
 
+# INITIALIZE DATABASE FOR GUNICORN AND LOCAL RUNNING
+initialize_database()
+
+print("🎓 SmartStudy Database Ready!")
+
 # START SERVER
 if __name__ == "__main__":
-    initialize_database()
-
-    print("🎓 SmartStudy Database Ready!")
     app.run(debug=True)
-
 
