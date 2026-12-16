@@ -4,10 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <meta name="theme-color" content="#100d19">
 
-    <!-- Google SEO -->
     <title>SmartStudy – Smart Study Planner & Productivity Dashboard</title>
 
     <meta name="description" content="Plan your study sessions, manage tasks, track daily goals, organize subjects and stay productive with SmartStudy – your personal study planner.">
@@ -16,14 +14,23 @@
 
     <meta name="author" content="SmartStudy">
 
-    <!-- Social Media Preview -->
+    <link rel="canonical" href="https://sreenidhipyla286-ctrl.github.io/SmartStudy/">
+
+    <!-- Open Graph / WhatsApp / LinkedIn Preview -->
     <meta property="og:title" content="SmartStudy – Study Smarter">
     <meta property="og:description" content="Your personal study space. Organize tasks, plan your timetable, track goals and study smarter every day.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://sreenidhipyla286-ctrl.github.io/SmartStudy/">
+    <meta property="og:image" content="https://sreenidhipyla286-ctrl.github.io/SmartStudy/smartstudy-preview.png">
+    <meta property="og:image:width" content="1648">
+    <meta property="og:image:height" content="928">
+    <meta property="og:image:alt" content="SmartStudy - Study Smarter, Not Harder">
 
-    <!-- Website URL -->
-    <link rel="canonical" href="https://sreenidhipyla286-ctrl.github.io/SmartStudy/">
+    <!-- Twitter / X Preview -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="SmartStudy – Study Smarter">
+    <meta name="twitter:description" content="Your personal study space. Plan, focus and achieve your goals.">
+    <meta name="twitter:image" content="https://sreenidhipyla286-ctrl.github.io/SmartStudy/smartstudy-preview.png">
 
     <link rel="stylesheet" href="style.css">
 </head>
@@ -91,28 +98,18 @@
 
         </section>
 
-        <!-- MY TASKS -->
         <section class="tasks section-card" id="tasks">
 
             <div class="section-heading">
                 <div>
                     <p class="section-kicker">STAY ON TRACK</p>
                     <h2>My Tasks</h2>
-                    <p class="section-description">
-                        Organize your work and never miss a deadline.
-                    </p>
+                    <p class="section-description">Organize your work and never miss a deadline.</p>
                 </div>
             </div>
 
             <div class="advanced-task-input">
-
-                <input
-                    type="text"
-                    id="taskInput"
-                    maxlength="100"
-                    placeholder="What do you need to do?"
-                    aria-label="New task name"
-                >
+                <input type="text" id="taskInput" maxlength="100" placeholder="What do you need to do?" aria-label="New task name">
 
                 <select id="taskPriority" aria-label="Task priority">
                     <option value="Medium">Medium Priority</option>
@@ -120,24 +117,13 @@
                     <option value="Low">Low Priority</option>
                 </select>
 
-                <input
-                    type="date"
-                    id="taskDueDate"
-                    aria-label="Task due date"
-                >
+                <input type="date" id="taskDueDate" aria-label="Task due date">
 
                 <button type="button" onclick="addTask()">+ Add Task</button>
-
             </div>
 
             <div class="task-toolbar">
-
-                <input
-                    type="search"
-                    id="taskSearch"
-                    placeholder="⌕  Search your tasks..."
-                    aria-label="Search tasks"
-                >
+                <input type="search" id="taskSearch" placeholder="⌕  Search your tasks..." aria-label="Search tasks">
 
                 <select id="taskSort" aria-label="Sort tasks">
                     <option value="default">Sort: Default</option>
@@ -145,91 +131,49 @@
                     <option value="date">Sort: Due Date</option>
                     <option value="alphabetical">Sort: A to Z</option>
                 </select>
-
             </div>
 
             <div class="task-filters" aria-label="Filter tasks">
-
-                <button
-                    type="button"
-                    class="filter-btn active"
-                    data-filter="all"
-                    onclick="filterTasks('all')"
-                >All Tasks</button>
-
-                <button
-                    type="button"
-                    class="filter-btn"
-                    data-filter="pending"
-                    onclick="filterTasks('pending')"
-                >Pending</button>
-
-                <button
-                    type="button"
-                    class="filter-btn"
-                    data-filter="completed"
-                    onclick="filterTasks('completed')"
-                >Completed</button>
-
+                <button type="button" class="filter-btn active" data-filter="all" onclick="filterTasks('all')">All Tasks</button>
+                <button type="button" class="filter-btn" data-filter="pending" onclick="filterTasks('pending')">Pending</button>
+                <button type="button" class="filter-btn" data-filter="completed" onclick="filterTasks('completed')">Completed</button>
             </div>
 
             <div id="taskList" aria-live="polite"></div>
 
         </section>
 
-        <!-- MY SUBJECTS -->
         <section class="subjects section-card" id="subjects">
 
             <div class="section-heading">
                 <div>
                     <p class="section-kicker">YOUR LEARNING</p>
                     <h2>My Subjects</h2>
-                    <p class="section-description">
-                        Keep track of the subjects you're working on.
-                    </p>
+                    <p class="section-description">Keep track of the subjects you're working on.</p>
                 </div>
             </div>
 
             <div class="subject-input">
-
-                <input
-                    type="text"
-                    id="subjectInput"
-                    maxlength="60"
-                    placeholder="Enter subject name..."
-                    aria-label="New subject name"
-                >
-
+                <input type="text" id="subjectInput" maxlength="60" placeholder="Enter subject name..." aria-label="New subject name">
                 <button type="button" onclick="addSubject()">+ Add Subject</button>
-
             </div>
 
             <div class="subject-list" id="subjectList"></div>
 
         </section>
 
-        <!-- TIMETABLE -->
         <section class="timetable section-card" id="timetable">
 
             <div class="section-heading">
                 <div>
                     <p class="section-kicker">PLAN AHEAD</p>
                     <h2>My Study Timetable</h2>
-                    <p class="section-description">
-                        Plan your study sessions and stay consistent.
-                    </p>
+                    <p class="section-description">Plan your study sessions and stay consistent.</p>
                 </div>
             </div>
 
             <div class="timetable-input">
-
-                <input
-                    type="text"
-                    id="sessionSubject"
-                    maxlength="80"
-                    placeholder="Subject or activity..."
-                    aria-label="Session name"
-                >
+                <input type="text" id="sessionSubject" maxlength="80" placeholder="Subject or activity..." aria-label="Session name">
 
                 <select id="sessionDay" aria-label="Choose a day">
                     <option value="">Select day</option>
@@ -242,42 +186,30 @@
                     <option>Sunday</option>
                 </select>
 
-                <input
-                    type="time"
-                    id="sessionTime"
-                    aria-label="Session time"
-                >
+                <input type="time" id="sessionTime" aria-label="Session time">
 
                 <button type="button" onclick="addSession()">+ Add Session</button>
-
             </div>
 
             <div class="timetable-list" id="timetableList"></div>
 
         </section>
 
-        <!-- STUDY TIMER -->
         <section class="timer-section section-card" id="timer">
 
             <div class="section-heading">
                 <div>
                     <p class="section-kicker">FOCUS MODE</p>
                     <h2>Focus Timer</h2>
-                    <p class="section-description">
-                        Stay focused. Take breaks. Repeat.
-                    </p>
+                    <p class="section-description">Stay focused. Take breaks. Repeat.</p>
                 </div>
             </div>
 
             <div class="timer-card">
 
-                <div class="timer-mode" id="timerMode">
-                    FOCUS SESSION
-                </div>
+                <div class="timer-mode" id="timerMode">FOCUS SESSION</div>
 
-                <div class="timer-display" id="timerDisplay" role="timer" aria-live="off">
-                    25:00
-                </div>
+                <div class="timer-display" id="timerDisplay" role="timer" aria-live="off">25:00</div>
 
                 <div class="timer-buttons">
                     <button type="button" onclick="startTimer()">Start</button>
@@ -285,13 +217,7 @@
                     <button type="button" class="button-secondary" onclick="resetTimer()">Reset</button>
                 </div>
 
-                <button
-                    type="button"
-                    class="break-button"
-                    onclick="startBreak()"
-                >
-                    Start 5-Minute Break
-                </button>
+                <button type="button" class="break-button" onclick="startBreak()">Start 5-Minute Break</button>
 
                 <p class="session-count">
                     Completed focus sessions:
@@ -302,46 +228,28 @@
 
         </section>
 
-        <!-- DAILY GOALS -->
         <section class="daily-goal-section section-card" id="daily-goal">
 
             <div class="section-heading">
                 <div>
                     <p class="section-kicker">BUILD CONSISTENCY</p>
                     <h2>Daily Study Goal 🎯</h2>
-                    <p class="section-description">
-                        Set a target and build a consistent study habit.
-                    </p>
+                    <p class="section-description">Set a target and build a consistent study habit.</p>
                 </div>
             </div>
 
             <div class="goal-card">
 
                 <div class="goal-setting">
-
-                    <label for="dailyGoalInput">
-                        Your daily target (hours)
-                    </label>
+                    <label for="dailyGoalInput">Your daily target (hours)</label>
 
                     <div class="goal-input-row">
-                        <input
-                            type="number"
-                            id="dailyGoalInput"
-                            min="1"
-                            max="12"
-                            step="1"
-                            value="2"
-                        >
-
-                        <button type="button" onclick="saveDailyGoal()">
-                            Set Goal
-                        </button>
+                        <input type="number" id="dailyGoalInput" min="1" max="12" step="1" value="2">
+                        <button type="button" onclick="saveDailyGoal()">Set Goal</button>
                     </div>
-
                 </div>
 
                 <div class="goal-progress-details">
-
                     <div>
                         <p>Today's progress</p>
                         <h2 id="dailyGoalProgress">0%</h2>
@@ -351,16 +259,13 @@
                         <strong id="dailyGoalTime">0 / 120 min</strong>
                         <span>Study time</span>
                     </div>
-
                 </div>
 
                 <div class="goal-progress-bar">
                     <div id="dailyGoalFill"></div>
                 </div>
 
-                <p id="goalMessage" class="goal-message">
-                    Your next productive day starts here!
-                </p>
+                <p id="goalMessage" class="goal-message">Your next productive day starts here!</p>
 
                 <div class="streak-display">
                     <span aria-hidden="true">🔥</span>
@@ -375,16 +280,13 @@
 
         </section>
 
-        <!-- ANALYTICS -->
         <section class="analytics-section section-card" id="analytics">
 
             <div class="section-heading">
                 <div>
                     <p class="section-kicker">SEE YOUR GROWTH</p>
                     <h2>Study Analytics</h2>
-                    <p class="section-description">
-                        Track your productivity and monitor your learning progress.
-                    </p>
+                    <p class="section-description">Track your productivity and monitor your learning progress.</p>
                 </div>
             </div>
 
@@ -398,9 +300,7 @@
                         <div id="overallProgressFill"></div>
                     </div>
 
-                    <span id="taskProgressText">
-                        0 of 0 tasks completed
-                    </span>
+                    <span id="taskProgressText">0 of 0 tasks completed</span>
                 </div>
 
                 <div class="analytics-card">
@@ -413,17 +313,13 @@
 
             <div class="analytics-card subject-analytics">
                 <h3>Subject-wise Progress</h3>
-
                 <div id="subjectAnalyticsList">
-                    <p class="empty-message">
-                        Add subjects to see your progress.
-                    </p>
+                    <p class="empty-message">Add subjects to see your progress.</p>
                 </div>
             </div>
 
         </section>
 
-        <!-- OVERALL PROGRESS -->
         <section class="progress section-card">
 
             <div class="section-heading">
@@ -433,9 +329,7 @@
                 </div>
             </div>
 
-            <p>
-                Your task completion progress updates as you finish tasks.
-            </p>
+            <p>Your task completion progress updates as you finish tasks.</p>
 
             <div class="progress-bar">
                 <div class="progress-fill"></div>
@@ -449,41 +343,23 @@
 
 </div>
 
-<!-- EDIT TASK MODAL -->
 <div class="modal-backdrop" id="taskModal" aria-hidden="true">
 
-    <div
-        class="edit-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="modalTitle"
-    >
+    <div class="edit-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
 
         <div class="modal-header">
-
             <div>
                 <p class="section-kicker">MAKE AN UPDATE</p>
                 <h2 id="modalTitle">Edit task</h2>
             </div>
 
-            <button
-                type="button"
-                class="modal-close"
-                id="closeTaskModal"
-                aria-label="Close edit task window"
-            >×</button>
-
+            <button type="button" class="modal-close" id="closeTaskModal" aria-label="Close edit task window">×</button>
         </div>
 
         <form id="editTaskForm">
 
             <label for="editTaskName">Task name</label>
-            <input
-                type="text"
-                id="editTaskName"
-                maxlength="100"
-                required
-            >
+            <input type="text" id="editTaskName" maxlength="100" required>
 
             <label for="editTaskPriority">Priority</label>
 
@@ -500,17 +376,8 @@
             <input type="date" id="editTaskDueDate">
 
             <div class="modal-actions">
-
-                <button
-                    type="button"
-                    class="button-secondary"
-                    id="cancelTaskEdit"
-                >
-                    Cancel
-                </button>
-
+                <button type="button" class="button-secondary" id="cancelTaskEdit">Cancel</button>
                 <button type="submit">Save Changes</button>
-
             </div>
 
         </form>
@@ -519,13 +386,7 @@
 
 </div>
 
-<!-- NOTIFICATIONS -->
-<div
-    class="toast-container"
-    id="toastContainer"
-    aria-live="polite"
-    aria-atomic="true"
-></div>
+<div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
 
 <script src="script.js"></script>
 
