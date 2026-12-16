@@ -5,7 +5,7 @@
 // SMARTSTUDY 2.0 - FULL STACK JAVASCRIPT
 // =====================================
 
-const API_URL = "http://127.0.0.1:5000/api";
+const API_URL = "https://smartstudy-backend-nidhi.onrender.com/api";
 
 const STORAGE_KEYS = {
     tasks: "smartStudyTasks",
