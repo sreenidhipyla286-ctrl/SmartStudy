@@ -1,8 +1,11 @@
- // =====================================
-// SMARTSTUDY - MAIN JAVASCRIPT
+ 
+"use strict";
+
+// =====================================
+// SMARTSTUDY 2.0 - FULL STACK JAVASCRIPT
 // =====================================
 
-"use strict";
+const API_URL = "http://127.0.0.1:5000/api";
 
 const STORAGE_KEYS = {
     tasks: "smartStudyTasks",
@@ -14,32 +17,53 @@ const STORAGE_KEYS = {
     dailyRecords: "smartStudyDailyRecords"
 };
 
+async function apiRequest(endpoint, method = "GET", data = null) {
+    const options = {
+        method,
+        headers: { "Content-Type": "application/json" }
+    };
+
+    if (data !== null) {
+        options.body = JSON.stringify(data);
+    }
+
+    const response = await fetch(API_URL + endpoint, options);
+    const result = await response.json();
+
+    if (!response.ok) {
+        throw new Error(result.error || "Something went wrong.");
+    }
+
+    return result;
+}
+
 function readStorage(key, fallback) {
     try {
         const value = localStorage.getItem(key);
         return value === null ? fallback : JSON.parse(value);
-    } catch (error) {
-        console.warn("Could not read saved data for", key, error);
+    } catch {
         return fallback;
     }
 }
 
 function writeStorage(key, value) {
     try {
-        localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
+        localStorage.setItem(key, JSON.stringify(value));
     } catch (error) {
-        console.error("Could not save data for", key, error);
-        showToast("Your browser could not save this change. Check available storage.", "error");
+        console.error(error);
+        showToast("Could not save browser data.", "error");
     }
 }
 
 function showToast(message, type = "success") {
     const container = document.getElementById("toastContainer");
     if (!container) return;
+
     const toast = document.createElement("div");
     toast.className = "toast " + type;
     toast.textContent = message;
     container.appendChild(toast);
+
     window.setTimeout(() => toast.remove(), 3000);
 }
 
@@ -53,6 +77,7 @@ function getTodayDate() {
 function getYesterdayDate() {
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
+
     return yesterday.getFullYear() + "-" +
         String(yesterday.getMonth() + 1).padStart(2, "0") + "-" +
         String(yesterday.getDate()).padStart(2, "0");
@@ -61,8 +86,10 @@ function getYesterdayDate() {
 function isValidDateString(value) {
     if (!value) return true;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+
     const [year, month, day] = value.split("-").map(Number);
     const date = new Date(year, month - 1, day);
+
     return date.getFullYear() === year &&
         date.getMonth() === month - 1 &&
         date.getDate() === day;
@@ -70,8 +97,11 @@ function isValidDateString(value) {
 
 function formatDate(value) {
     if (!isValidDateString(value) || !value) return "";
+
     return new Date(value + "T00:00:00").toLocaleDateString("en-IN", {
-        day: "numeric", month: "short", year: "numeric"
+        day: "numeric",
+        month: "short",
+        year: "numeric"
     });
 }
 
@@ -79,28 +109,7 @@ function formatDate(value) {
 // 1. TASK MANAGEMENT
 // =====================================
 
-const defaultTasks = [
-    { name: "Complete DSA practice", completed: false, priority: "High", dueDate: "" },
-    { name: "Revise Operating Systems", completed: false, priority: "Medium", dueDate: "" },
-    { name: "Practice aptitude questions", completed: false, priority: "Low", dueDate: "" }
-];
-
-let tasks = readStorage(STORAGE_KEYS.tasks, null);
-if (!Array.isArray(tasks)) tasks = defaultTasks.map(task => ({ ...task }));
-
-tasks = tasks.map(task => {
-    if (typeof task === "string") {
-        return { name: task, completed: false, priority: "Medium", dueDate: "" };
-    }
-    const priority = ["High", "Medium", "Low"].includes(task.priority) ? task.priority : "Medium";
-    return {
-        name: String(task.name || "Untitled task"),
-        completed: Boolean(task.completed),
-        priority,
-        dueDate: isValidDateString(task.dueDate || "") ? (task.dueDate || "") : ""
-    };
-});
-
+let tasks = [];
 let currentTaskFilter = "all";
 let editingTaskIndex = null;
 
@@ -115,7 +124,10 @@ function updateTaskCount() {
 
 function updateFilterButtons() {
     document.querySelectorAll(".filter-btn").forEach(button => {
-        button.classList.toggle("active", button.dataset.filter === currentTaskFilter);
+        button.classList.toggle(
+            "active",
+            button.dataset.filter === currentTaskFilter
+        );
     });
 }
 
@@ -123,21 +135,28 @@ function displayTasks() {
     const taskList = document.getElementById("taskList");
     const search = document.getElementById("taskSearch").value.trim().toLowerCase();
     const sort = document.getElementById("taskSort").value;
+
     taskList.innerHTML = "";
 
     let filteredTasks = tasks
         .map((task, index) => ({ task, index }))
         .filter(({ task }) => {
             const matchesSearch = task.name.toLowerCase().includes(search);
-            const matchesFilter = currentTaskFilter === "all" ||
+
+            const matchesFilter =
+                currentTaskFilter === "all" ||
                 (currentTaskFilter === "pending" && !task.completed) ||
                 (currentTaskFilter === "completed" && task.completed);
+
             return matchesSearch && matchesFilter;
         });
 
     const priorityOrder = { High: 1, Medium: 2, Low: 3 };
+
     if (sort === "priority") {
-        filteredTasks.sort((a, b) => priorityOrder[a.task.priority] - priorityOrder[b.task.priority]);
+        filteredTasks.sort((a, b) =>
+            priorityOrder[a.task.priority] - priorityOrder[b.task.priority]
+        );
     } else if (sort === "date") {
         filteredTasks.sort((a, b) => {
             if (!a.task.dueDate) return 1;
@@ -145,29 +164,54 @@ function displayTasks() {
             return a.task.dueDate.localeCompare(b.task.dueDate);
         });
     } else if (sort === "alphabetical") {
-        filteredTasks.sort((a, b) => a.task.name.localeCompare(b.task.name));
+        filteredTasks.sort((a, b) =>
+            a.task.name.localeCompare(b.task.name)
+        );
     }
 
     if (filteredTasks.length === 0) {
         const message = document.createElement("p");
         message.className = "empty-message";
-        message.textContent = search ? "No tasks match your search." : "No tasks to display. Add one above to get started.";
+        message.textContent = search
+            ? "No tasks match your search."
+            : "No tasks to display. Add one above to get started.";
+
         taskList.appendChild(message);
     }
 
     filteredTasks.forEach(({ task, index }) => {
         const card = document.createElement("div");
-        card.className = "task-card advanced-task-card" + (task.completed ? " completed-task" : "");
+
+        card.className = "task-card advanced-task-card" +
+            (task.completed ? " completed-task" : "");
 
         const checkbox = document.createElement("input");
         checkbox.type = "checkbox";
         checkbox.checked = task.completed;
         checkbox.setAttribute("aria-label", "Mark " + task.name + " as completed");
-        checkbox.addEventListener("change", () => {
-            tasks[index].completed = checkbox.checked;
+
+        checkbox.addEventListener("change", async () => {
+            const previousValue = task.completed;
+            task.completed = checkbox.checked;
+
             saveTasks();
             displayTasks();
-            showToast(checkbox.checked ? "Task completed!" : "Task marked as pending.");
+
+            try {
+                await apiRequest("/tasks/" + task.id, "PATCH", {
+                    completed: task.completed ? 1 : 0
+                });
+
+                showToast(task.completed
+                    ? "Task completed!"
+                    : "Task marked as pending."
+                );
+            } catch (error) {
+                task.completed = previousValue;
+                saveTasks();
+                displayTasks();
+                showToast(error.message, "error");
+            }
         });
 
         const details = document.createElement("div");
@@ -183,12 +227,15 @@ function displayTasks() {
         const priority = document.createElement("span");
         priority.className = "task-priority priority-" + task.priority.toLowerCase();
         priority.textContent = task.priority + " Priority";
+
         metadata.appendChild(priority);
 
         if (task.dueDate) {
             const dueDate = document.createElement("span");
             dueDate.className = "task-due-date";
+
             const today = getTodayDate();
+
             if (!task.completed && task.dueDate < today) {
                 dueDate.textContent = "Overdue · " + formatDate(task.dueDate);
                 dueDate.classList.add("overdue");
@@ -198,6 +245,7 @@ function displayTasks() {
             } else {
                 dueDate.textContent = "Due: " + formatDate(task.dueDate);
             }
+
             metadata.appendChild(dueDate);
         }
 
@@ -214,12 +262,20 @@ function displayTasks() {
         deleteButton.textContent = "✕";
         deleteButton.className = "delete-btn";
         deleteButton.setAttribute("aria-label", "Delete " + task.name);
-        deleteButton.addEventListener("click", () => {
+
+        deleteButton.addEventListener("click", async () => {
             if (!window.confirm('Delete "' + task.name + '"?')) return;
-            tasks.splice(index, 1);
-            saveTasks();
-            displayTasks();
-            showToast("Task deleted.");
+
+            try {
+                await apiRequest("/tasks/" + task.id, "DELETE");
+
+                tasks.splice(index, 1);
+                saveTasks();
+                displayTasks();
+                showToast("Task deleted.");
+            } catch (error) {
+                showToast(error.message, "error");
+            }
         });
 
         card.append(checkbox, details, editButton, deleteButton);
@@ -230,10 +286,11 @@ function displayTasks() {
     updateAnalytics();
 }
 
-function addTask() {
+async function addTask() {
     const input = document.getElementById("taskInput");
     const priorityInput = document.getElementById("taskPriority");
     const dueDateInput = document.getElementById("taskDueDate");
+
     const taskName = input.value.trim();
     const dueDate = dueDateInput.value;
 
@@ -242,60 +299,85 @@ function addTask() {
         input.focus();
         return;
     }
+
     if (tasks.some(task => task.name.toLowerCase() === taskName.toLowerCase())) {
-        showToast("That task already exists. Try a different name.", "error");
-        input.focus();
-        return;
-    }
-    if (!isValidDateString(dueDate)) {
-        showToast("Please choose a valid due date.", "error");
-        dueDateInput.focus();
+        showToast("That task already exists.", "error");
         return;
     }
 
-    tasks.push({
-        name: taskName,
-        completed: false,
-        priority: ["High", "Medium", "Low"].includes(priorityInput.value) ? priorityInput.value : "Medium",
-        dueDate
-    });
-    saveTasks();
-    input.value = "";
-    dueDateInput.value = "";
-    priorityInput.value = "Medium";
-    currentTaskFilter = "all";
-    updateFilterButtons();
-    displayTasks();
-    showToast("Task added successfully!");
-    input.focus();
+    if (!isValidDateString(dueDate)) {
+        showToast("Please choose a valid due date.", "error");
+        return;
+    }
+
+    try {
+        const result = await apiRequest("/tasks", "POST", {
+            title: taskName,
+            priority: priorityInput.value,
+            due_date: dueDate
+        });
+
+        tasks.push({
+            id: result.id,
+            name: taskName,
+            completed: false,
+            priority: priorityInput.value,
+            dueDate
+        });
+
+        saveTasks();
+
+        input.value = "";
+        dueDateInput.value = "";
+        priorityInput.value = "Medium";
+
+        currentTaskFilter = "all";
+        updateFilterButtons();
+        displayTasks();
+
+        showToast("Task saved to database!");
+        input.focus();
+    } catch (error) {
+        showToast(error.message, "error");
+    }
 }
 
 function openTaskModal(index) {
     if (!tasks[index]) return;
+
     editingTaskIndex = index;
+
     document.getElementById("editTaskName").value = tasks[index].name;
     document.getElementById("editTaskPriority").value = tasks[index].priority;
     document.getElementById("editTaskDueDate").value = tasks[index].dueDate || "";
+
     const modal = document.getElementById("taskModal");
     modal.classList.add("open");
     modal.setAttribute("aria-hidden", "false");
+
     document.getElementById("editTaskName").focus();
 }
 
 function closeTaskModal() {
     const modal = document.getElementById("taskModal");
+
     modal.classList.remove("open");
     modal.setAttribute("aria-hidden", "true");
+
     editingTaskIndex = null;
 }
 
-function saveTaskEdit(event) {
+async function saveTaskEdit(event) {
     event.preventDefault();
+
     if (editingTaskIndex === null || !tasks[editingTaskIndex]) return;
+
+    const task = tasks[editingTaskIndex];
 
     const nameInput = document.getElementById("editTaskName");
     const priorityInput = document.getElementById("editTaskPriority");
     const dateInput = document.getElementById("editTaskDueDate");
+
     const name = nameInput.value.trim();
     const dueDate = dateInput.value;
 
@@ -304,27 +386,39 @@ function saveTaskEdit(event) {
         nameInput.focus();
         return;
     }
-    if (tasks.some((task, index) =>
-        index !== editingTaskIndex && task.name.toLowerCase() === name.toLowerCase()
+
+    if (tasks.some((item, index) =>
+        index !== editingTaskIndex &&
+        item.name.toLowerCase() === name.toLowerCase()
     )) {
         showToast("Another task already has that name.", "error");
-        nameInput.focus();
         return;
     }
+
     if (!isValidDateString(dueDate)) {
         showToast("Please choose a valid due date.", "error");
-        dateInput.focus();
         return;
     }
 
-    tasks[editingTaskIndex].name = name;
-    tasks[editingTaskIndex].priority = priorityInput.value;
-    tasks[editingTaskIndex].dueDate = dueDate;
+    try {
+        await apiRequest("/tasks/" + task.id, "PATCH", {
+            title: name,
+            priority: priorityInput.value,
+            due_date: dueDate
+        });
 
-    saveTasks();
-    closeTaskModal();
-    displayTasks();
-    showToast("Task updated successfully!");
+        task.name = name;
+        task.priority = priorityInput.value;
+        task.dueDate = dueDate;
+
+        saveTasks();
+        closeTaskModal();
+        displayTasks();
+
+        showToast("Task updated in database!");
+    } catch (error) {
+        showToast(error.message, "error");
+    }
 }
 
 function filterTasks(filter) {
@@ -337,18 +431,7 @@ function filterTasks(filter) {
 // 2. SUBJECT MANAGEMENT
 // =====================================
 
-let subjects = readStorage(STORAGE_KEYS.subjects, []);
-if (!Array.isArray(subjects)) subjects = [];
-
-subjects = subjects.map(subject => {
-    if (typeof subject === "string") {
-        return { name: subject, progress: 0 };
-    }
-    return {
-        name: String(subject.name || "Untitled subject"),
-        progress: Math.min(100, Math.max(0, Number(subject.progress) || 0))
-    };
-});
+let subjects = [];
 
 function saveSubjects() {
     writeStorage(STORAGE_KEYS.subjects, subjects);
@@ -377,25 +460,41 @@ function displaySubjects() {
 
         const bar = document.createElement("div");
         bar.className = "subject-progress-bar";
+
         const fill = document.createElement("div");
         fill.className = "subject-progress-fill";
         fill.style.width = subject.progress + "%";
+
         bar.appendChild(fill);
 
         const progressButton = document.createElement("button");
         progressButton.type = "button";
         progressButton.textContent = "Update Progress";
+
         progressButton.addEventListener("click", () => {
-            const value = window.prompt("Enter progress for " + subject.name + " (0–100):", subject.progress);
+            const value = window.prompt(
+                "Enter progress for " + subject.name + " (0–100):",
+                subject.progress
+            );
+
             if (value === null) return;
-            if (value.trim() === "" || !Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > 100) {
+
+            if (
+                value.trim() === "" ||
+                !Number.isFinite(Number(value)) ||
+                Number(value) < 0 ||
+                Number(value) > 100
+            ) {
                 showToast("Enter a number between 0 and 100.", "error");
                 return;
             }
+
             subjects[index].progress = Math.round(Number(value));
+
             saveSubjects();
             displaySubjects();
             updateAnalytics();
+
             showToast("Subject progress updated!");
         });
 
@@ -403,13 +502,22 @@ function displaySubjects() {
         deleteButton.type = "button";
         deleteButton.className = "delete-btn";
         deleteButton.textContent = "Remove";
-        deleteButton.addEventListener("click", () => {
-            if (!window.confirm('Remove "' + subject.name + '" from your subjects?')) return;
-            subjects.splice(index, 1);
-            saveSubjects();
-            displaySubjects();
-            updateAnalytics();
-            showToast("Subject removed.");
+
+        deleteButton.addEventListener("click", async () => {
+            if (!window.confirm('Remove "' + subject.name + '"?')) return;
+
+            try {
+                await apiRequest("/subjects/" + subject.id, "DELETE");
+
+                subjects.splice(index, 1);
+                saveSubjects();
+                displaySubjects();
+                updateAnalytics();
+
+                showToast("Subject removed from database.");
+            } catch (error) {
+                showToast(error.message, "error");
+            }
         });
 
         card.append(title, progressText, bar, progressButton, deleteButton);
@@ -419,7 +527,7 @@ function displaySubjects() {
     document.getElementById("totalSubjects").textContent = subjects.length;
 }
 
-function addSubject() {
+async function addSubject() {
     const input = document.getElementById("subjectInput");
     const name = input.value.trim();
 
@@ -428,19 +536,34 @@ function addSubject() {
         input.focus();
         return;
     }
-    if (subjects.some(subject => subject.name.toLowerCase() === name.toLowerCase())) {
+
+    if (subjects.some(subject =>
+        subject.name.toLowerCase() === name.toLowerCase()
+    )) {
         showToast("That subject is already on your list.", "error");
-        input.focus();
         return;
     }
 
-    subjects.push({ name, progress: 0 });
-    saveSubjects();
-    input.value = "";
-    displaySubjects();
-    updateAnalytics();
-    showToast("Subject added successfully!");
-    input.focus();
+    try {
+        const result = await apiRequest("/subjects", "POST", { name });
+
+        subjects.push({
+            id: result.id,
+            name,
+            progress: 0
+        });
+
+        saveSubjects();
+        input.value = "";
+
+        displaySubjects();
+        updateAnalytics();
+
+        showToast("Subject saved to database!");
+        input.focus();
+    } catch (error) {
+        showToast(error.message, "error");
+    }
 }
 
 // =====================================
@@ -448,14 +571,20 @@ function addSubject() {
 // =====================================
 
 let sessions = readStorage(STORAGE_KEYS.timetable, []);
+
 if (!Array.isArray(sessions)) sessions = [];
 
 sessions = sessions.filter(session =>
-    session && typeof session.subject === "string" &&
-    typeof session.day === "string" && typeof session.time === "string"
+    session &&
+    typeof session.subject === "string" &&
+    typeof session.day === "string" &&
+    typeof session.time === "string"
 );
 
-const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const daysOfWeek = [
+    "Monday", "Tuesday", "Wednesday", "Thursday",
+    "Friday", "Saturday", "Sunday"
+];
 
 function saveSessions() {
     writeStorage(STORAGE_KEYS.timetable, sessions);
@@ -474,12 +603,13 @@ function displaySessions() {
     }
 
     const sortedSessions = [...sessions].sort((a, b) => {
-        const dayDifference = daysOfWeek.indexOf(a.day) - daysOfWeek.indexOf(b.day);
-        return dayDifference !== 0 ? dayDifference : a.time.localeCompare(b.time);
+        const difference = daysOfWeek.indexOf(a.day) - daysOfWeek.indexOf(b.day);
+        return difference !== 0 ? difference : a.time.localeCompare(b.time);
     });
 
     daysOfWeek.forEach(day => {
         const daySessions = sortedSessions.filter(session => session.day === day);
+
         if (daySessions.length === 0) return;
 
         const dayContainer = document.createElement("div");
@@ -487,10 +617,12 @@ function displaySessions() {
 
         const heading = document.createElement("h3");
         heading.textContent = day;
+
         dayContainer.appendChild(heading);
 
         daySessions.forEach(session => {
             const originalIndex = sessions.indexOf(session);
+
             const card = document.createElement("div");
             card.className = "session-card";
 
@@ -501,11 +633,14 @@ function displaySessions() {
             subject.textContent = session.subject;
 
             const time = document.createElement("span");
+
             const [hour, minute] = session.time.split(":").map(Number);
-            const formattedTime = new Date(2000, 0, 1, hour, minute).toLocaleTimeString("en-IN", {
-                hour: "numeric", minute: "2-digit"
-            });
-            time.textContent = formattedTime;
+
+            time.textContent = new Date(2000, 0, 1, hour, minute)
+                .toLocaleTimeString("en-IN", {
+                    hour: "numeric",
+                    minute: "2-digit"
+                });
 
             details.append(subject, time);
 
@@ -513,11 +648,14 @@ function displaySessions() {
             removeButton.type = "button";
             removeButton.className = "delete-btn";
             removeButton.textContent = "Remove";
+
             removeButton.addEventListener("click", () => {
                 if (!window.confirm("Remove this timetable session?")) return;
+
                 sessions.splice(originalIndex, 1);
                 saveSessions();
                 displaySessions();
+
                 showToast("Session removed.");
             });
 
@@ -542,12 +680,15 @@ function addSession() {
         showToast("Enter the subject, day and time.", "error");
         return;
     }
+
     if (!daysOfWeek.includes(day)) {
         showToast("Please choose a valid day.", "error");
         return;
     }
+
     if (sessions.some(session =>
-        session.day === day && session.time === time &&
+        session.day === day &&
+        session.time === time &&
         session.subject.toLowerCase() === subject.toLowerCase()
     )) {
         showToast("That exact session is already on your timetable.", "error");
@@ -555,10 +696,12 @@ function addSession() {
     }
 
     sessions.push({ subject, day, time });
+
     saveSessions();
     subjectInput.value = "";
     dayInput.value = "";
     timeInput.value = "";
+
     displaySessions();
     showToast("Study session added!");
 }
@@ -570,16 +713,22 @@ function addSession() {
 function updateAnalytics() {
     const totalTasks = tasks.length;
     const completedTasks = tasks.filter(task => task.completed).length;
-    const percentage = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+
+    const percentage = totalTasks > 0
+        ? Math.round((completedTasks / totalTasks) * 100)
+        : 0;
 
     document.getElementById("overallProgress").textContent = percentage + "%";
     document.getElementById("overallProgressFill").style.width = percentage + "%";
+
     document.getElementById("taskProgressText").textContent =
         completedTasks + " of " + totalTasks + " tasks completed";
+
     document.getElementById("analyticsSubjectCount").textContent = subjects.length;
 
     const analyticsList = document.getElementById("subjectAnalyticsList");
     analyticsList.innerHTML = "";
+
     if (subjects.length === 0) {
         const message = document.createElement("p");
         message.className = "empty-message";
@@ -589,27 +738,35 @@ function updateAnalytics() {
         subjects.forEach(subject => {
             const item = document.createElement("div");
             item.className = "analytics-subject-item";
+
             const details = document.createElement("div");
             details.className = "analytics-subject-details";
+
             const name = document.createElement("strong");
             name.textContent = subject.name;
+
             const percent = document.createElement("span");
             percent.textContent = subject.progress + "%";
+
             details.append(name, percent);
 
             const bar = document.createElement("div");
             bar.className = "analytics-subject-bar";
+
             const fill = document.createElement("div");
             fill.className = "analytics-subject-fill";
             fill.style.width = subject.progress + "%";
+
             bar.appendChild(fill);
             item.append(details, bar);
+
             analyticsList.appendChild(item);
         });
     }
 
     document.querySelector(".progress-fill").style.width = percentage + "%";
-    document.querySelector(".progress > span").textContent = percentage + "% completed";
+    document.querySelector(".progress > span").textContent =
+        percentage + "% completed";
 }
 
 // =====================================
@@ -618,26 +775,51 @@ function updateAnalytics() {
 
 const focusDuration = 25 * 60;
 const breakDuration = 5 * 60;
+
 let remainingTime = focusDuration;
 let timerInterval = null;
 let isBreak = false;
 
-let completedSessions = Number(localStorage.getItem(STORAGE_KEYS.sessions)) || 0;
-let totalStudyMinutes = Number(localStorage.getItem(STORAGE_KEYS.minutes)) || 0;
-let dailyGoalHours = Number(localStorage.getItem(STORAGE_KEYS.dailyGoal)) || 2;
+let completedSessions =
+    Number(localStorage.getItem(STORAGE_KEYS.sessions)) || 0;
+
+let totalStudyMinutes =
+    Number(localStorage.getItem(STORAGE_KEYS.minutes)) || 0;
+
+let dailyGoalHours =
+    Number(localStorage.getItem(STORAGE_KEYS.dailyGoal)) || 2;
+
 let dailyRecords = readStorage(STORAGE_KEYS.dailyRecords, {});
-if (!dailyRecords || typeof dailyRecords !== "object" || Array.isArray(dailyRecords)) dailyRecords = {};
+
+if (!dailyRecords || typeof dailyRecords !== "object" || Array.isArray(dailyRecords)) {
+    dailyRecords = {};
+}
 
 function updateTimerDisplay() {
     const minutes = Math.floor(remainingTime / 60);
     const seconds = remainingTime % 60;
+
     document.getElementById("timerDisplay").textContent =
-        String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
+        String(minutes).padStart(2, "0") + ":" +
+        String(seconds).padStart(2, "0");
+}
+
+async function recordStudySession() {
+    try {
+        await apiRequest("/sessions", "POST", {
+            subject: "General Study",
+            duration: 25
+        });
+    } catch (error) {
+        showToast("Session could not be saved to database: " + error.message, "error");
+    }
 }
 
 function startTimer() {
     if (timerInterval !== null) return;
-    document.getElementById("timerMode").textContent = isBreak ? "BREAK TIME" : "FOCUS SESSION";
+
+    document.getElementById("timerMode").textContent =
+        isBreak ? "BREAK TIME" : "FOCUS SESSION";
 
     timerInterval = window.setInterval(() => {
         if (remainingTime > 0) {
@@ -650,16 +832,24 @@ function startTimer() {
             if (!isBreak) {
                 completedSessions++;
                 totalStudyMinutes += 25;
+
                 const today = getTodayDate();
+
                 dailyRecords[today] = (dailyRecords[today] || 0) + 25;
 
                 localStorage.setItem(STORAGE_KEYS.sessions, String(completedSessions));
                 localStorage.setItem(STORAGE_KEYS.minutes, String(totalStudyMinutes));
+
                 writeStorage(STORAGE_KEYS.dailyRecords, dailyRecords);
 
-                document.getElementById("sessionCount").textContent = completedSessions;
+                document.getElementById("sessionCount").textContent =
+                    completedSessions;
+
                 updateStudyHours();
                 updateDailyGoal();
+
+                recordStudySession();
+
                 showToast("Focus session complete! Time for a break.");
             } else {
                 showToast("Break complete! Ready for another focus session?");
@@ -667,6 +857,7 @@ function startTimer() {
 
             isBreak = false;
             remainingTime = focusDuration;
+
             document.getElementById("timerMode").textContent = "FOCUS SESSION";
             updateTimerDisplay();
         }
@@ -684,9 +875,12 @@ function pauseTimer() {
 function resetTimer() {
     window.clearInterval(timerInterval);
     timerInterval = null;
+
     isBreak = false;
     remainingTime = focusDuration;
+
     document.getElementById("timerMode").textContent = "FOCUS SESSION";
+
     updateTimerDisplay();
     showToast("Focus timer reset.");
 }
@@ -694,9 +888,12 @@ function resetTimer() {
 function startBreak() {
     window.clearInterval(timerInterval);
     timerInterval = null;
+
     isBreak = true;
     remainingTime = breakDuration;
+
     document.getElementById("timerMode").textContent = "BREAK TIME";
+
     updateTimerDisplay();
     startTimer();
 }
@@ -705,31 +902,50 @@ function startBreak() {
 // 6. DAILY GOALS AND STREAK
 // =====================================
 
-function saveDailyGoal() {
+async function saveDailyGoal() {
     const value = Number(document.getElementById("dailyGoalInput").value);
+
     if (!Number.isInteger(value) || value < 1 || value > 12) {
         showToast("Please enter a whole number between 1 and 12 hours.", "error");
         document.getElementById("dailyGoalInput").focus();
         return;
     }
 
-    dailyGoalHours = value;
-    localStorage.setItem(STORAGE_KEYS.dailyGoal, String(dailyGoalHours));
-    updateDailyGoal();
-    showToast("Your daily study goal has been updated!");
+    try {
+        await apiRequest("/goals", "POST", {
+            target_hours: value
+        });
+
+        dailyGoalHours = value;
+
+        localStorage.setItem(STORAGE_KEYS.dailyGoal, String(dailyGoalHours));
+
+        updateDailyGoal();
+        showToast("Daily goal saved to database!");
+    } catch (error) {
+        showToast(error.message, "error");
+    }
 }
 
 function updateDailyGoal() {
     const todayMinutes = Number(dailyRecords[getTodayDate()]) || 0;
     const targetMinutes = dailyGoalHours * 60;
-    const percentage = Math.min(100, Math.round((todayMinutes / targetMinutes) * 100));
+
+    const percentage = Math.min(
+        100,
+        Math.round((todayMinutes / targetMinutes) * 100)
+    );
 
     document.getElementById("dailyGoalInput").value = dailyGoalHours;
     document.getElementById("dailyGoalProgress").textContent = percentage + "%";
+
     document.getElementById("dailyGoalFill").style.width = percentage + "%";
-    document.getElementById("dailyGoalTime").textContent = todayMinutes + " / " + targetMinutes + " min";
+
+    document.getElementById("dailyGoalTime").textContent =
+        todayMinutes + " / " + targetMinutes + " min";
 
     const message = document.getElementById("goalMessage");
+
     if (percentage >= 100) {
         message.textContent = "🎉 Daily goal completed! Amazing work!";
     } else if (percentage >= 50) {
@@ -737,6 +953,7 @@ function updateDailyGoal() {
     } else {
         message.textContent = "Every minute counts. Keep building your focus!";
     }
+
     updateStudyStreak();
 }
 
@@ -744,6 +961,7 @@ function updateStudyStreak() {
     const today = getTodayDate();
     const yesterday = getYesterdayDate();
     const target = dailyGoalHours * 60;
+
     const completedToday = (Number(dailyRecords[today]) || 0) >= target;
 
     let streak = 0;
@@ -751,14 +969,17 @@ function updateStudyStreak() {
 
     while ((Number(dailyRecords[dateToCheck]) || 0) >= target) {
         streak++;
+
         const previousDate = new Date(dateToCheck + "T12:00:00");
         previousDate.setDate(previousDate.getDate() - 1);
+
         dateToCheck = previousDate.getFullYear() + "-" +
             String(previousDate.getMonth() + 1).padStart(2, "0") + "-" +
             String(previousDate.getDate()).padStart(2, "0");
     }
 
-    document.getElementById("studyStreak").textContent = streak + (streak === 1 ? " Day" : " Days");
+    document.getElementById("studyStreak").textContent =
+        streak + (streak === 1 ? " Day" : " Days");
 }
 
 // =====================================
@@ -768,17 +989,76 @@ function updateStudyStreak() {
 function updateStudyHours() {
     const hours = Math.floor(totalStudyMinutes / 60);
     const minutes = totalStudyMinutes % 60;
+
     document.getElementById("studyHours").textContent =
-        hours > 0 ? hours + " hr " + minutes + " min" : minutes + " min";
+        hours > 0
+            ? hours + " hr " + minutes + " min"
+            : minutes + " min";
 }
 
 // =====================================
-// 8. EVENT LISTENERS AND INITIALIZATION
+// 8. LOAD DATA FROM BACKEND
+// =====================================
+
+async function loadBackendData() {
+    try {
+        const [taskData, subjectData, goalData] = await Promise.all([
+            apiRequest("/tasks"),
+            apiRequest("/subjects"),
+            apiRequest("/goals")
+        ]);
+
+        tasks = taskData.map(task => ({
+            id: task.id,
+            name: task.title,
+            completed: Boolean(task.completed),
+            priority: task.priority || "Medium",
+            dueDate: task.due_date || ""
+        }));
+
+        subjects = subjectData.map(subject => {
+            const oldSubject = readStorage(STORAGE_KEYS.subjects, [])
+                .find(item => item.name === subject.name);
+
+            return {
+                id: subject.id,
+                name: subject.name,
+                progress: oldSubject ? oldSubject.progress || 0 : 0
+            };
+        });
+
+        dailyGoalHours = Number(goalData.target_hours) || 2;
+
+        saveTasks();
+        saveSubjects();
+
+        localStorage.setItem(STORAGE_KEYS.dailyGoal, String(dailyGoalHours));
+
+        displayTasks();
+        displaySubjects();
+        updateAnalytics();
+        updateDailyGoal();
+
+        showToast("Connected to SmartStudy database! 💜");
+    } catch (error) {
+        console.error("Backend connection failed:", error);
+
+        showToast(
+            "Cannot connect to backend. Start Flask and refresh this page.",
+            "error"
+        );
+    }
+}
+
+// =====================================
+// 9. EVENT LISTENERS
 // =====================================
 
 document.getElementById("taskSearch").addEventListener("input", displayTasks);
 document.getElementById("taskSort").addEventListener("change", displayTasks);
+
 document.getElementById("editTaskForm").addEventListener("submit", saveTaskEdit);
+
 document.getElementById("closeTaskModal").addEventListener("click", closeTaskModal);
 document.getElementById("cancelTaskEdit").addEventListener("click", closeTaskModal);
 
@@ -787,7 +1067,10 @@ document.getElementById("taskModal").addEventListener("click", event => {
 });
 
 document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && document.getElementById("taskModal").classList.contains("open")) {
+    if (
+        event.key === "Escape" &&
+        document.getElementById("taskModal").classList.contains("open")
+    ) {
         closeTaskModal();
     }
 });
@@ -795,21 +1078,29 @@ document.addEventListener("keydown", event => {
 document.getElementById("taskInput").addEventListener("keydown", event => {
     if (event.key === "Enter") addTask();
 });
+
 document.getElementById("subjectInput").addEventListener("keydown", event => {
     if (event.key === "Enter") addSubject();
 });
+
 document.getElementById("sessionTime").addEventListener("keydown", event => {
     if (event.key === "Enter") addSession();
 });
 
-saveTasks();
-saveSubjects();
-saveSessions();
-displayTasks();
-displaySubjects();
+// =====================================
+// 10. INITIALIZE SMARTSTUDY
+// =====================================
+
+sessions = readStorage(STORAGE_KEYS.timetable, []);
+
+if (!Array.isArray(sessions)) sessions = [];
+
 displaySessions();
-updateAnalytics();
+
 document.getElementById("sessionCount").textContent = completedSessions;
+
 updateStudyHours();
 updateTimerDisplay();
 updateDailyGoal();
+
+loadBackendData();
