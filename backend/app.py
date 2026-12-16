@@ -1,4 +1,4 @@
-
+ 
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 import sqlite3
@@ -7,53 +7,123 @@ import os
 app = Flask(__name__)
 CORS(app)
 
-DATABASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "smartstudy.db")
+# USE NEON ON RENDER, SQLITE LOCALLY
+DATABASE_URL = os.environ.get("DATABASE_URL")
+USE_POSTGRES = bool(DATABASE_URL)
+
+if USE_POSTGRES:
+    import psycopg
+    from psycopg.rows import dict_row
+
+    if DATABASE_URL.startswith("postgres://"):
+        DATABASE_URL = DATABASE_URL.replace(
+            "postgres://", "postgresql://", 1
+        )
+
+    INTEGRITY_ERRORS = (psycopg.errors.UniqueViolation,)
+
+else:
+    DATABASE = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "smartstudy.db"
+    )
+    INTEGRITY_ERRORS = (sqlite3.IntegrityError,)
 
 
 # CONNECT TO DATABASE
 def get_db():
+    if USE_POSTGRES:
+        return psycopg.connect(
+            DATABASE_URL,
+            row_factory=dict_row
+        )
+
     connection = sqlite3.connect(DATABASE)
     connection.row_factory = sqlite3.Row
     return connection
 
 
+# RUN SQL WITH THE CORRECT PLACEHOLDERS
+def execute(cursor, query, params=()):
+    if not USE_POSTGRES:
+        query = query.replace("%s", "?")
+
+    cursor.execute(query, params)
+
+
 # CREATE DATABASE TABLES
 def initialize_database():
+
     connection = get_db()
     cursor = connection.cursor()
 
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS tasks (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            title TEXT NOT NULL,
-            priority TEXT DEFAULT 'Medium',
-            due_date TEXT,
-            completed INTEGER DEFAULT 0
-        )
-    """)
+    if USE_POSTGRES:
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS tasks (
+                id SERIAL PRIMARY KEY,
+                title TEXT NOT NULL,
+                priority TEXT DEFAULT 'Medium',
+                due_date TEXT,
+                completed INTEGER DEFAULT 0
+            )
+        """)
 
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS subjects (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL UNIQUE
-        )
-    """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS subjects (
+                id SERIAL PRIMARY KEY,
+                name TEXT NOT NULL UNIQUE
+            )
+        """)
 
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS study_sessions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            subject TEXT,
-            duration INTEGER NOT NULL,
-            session_date TEXT DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS study_sessions (
+                id SERIAL PRIMARY KEY,
+                subject TEXT,
+                duration INTEGER NOT NULL,
+                session_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
 
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS daily_goals (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            target_hours INTEGER NOT NULL
-        )
-    """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS daily_goals (
+                id SERIAL PRIMARY KEY,
+                target_hours INTEGER NOT NULL
+            )
+        """)
+
+    else:
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                priority TEXT DEFAULT 'Medium',
+                due_date TEXT,
+                completed INTEGER DEFAULT 0
+            )
+        """)
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS subjects (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE
+            )
+        """)
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS study_sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                subject TEXT,
+                duration INTEGER NOT NULL,
+                session_date TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS daily_goals (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                target_hours INTEGER NOT NULL
+            )
+        """)
 
     connection.commit()
     connection.close()
@@ -65,7 +135,8 @@ def home():
     return jsonify({
         "message": "Welcome to SmartStudy Backend! 🎓",
         "status": "Running successfully",
-        "version": "2.0"
+        "version": "3.0",
+        "database": "PostgreSQL" if USE_POSTGRES else "SQLite"
     })
 
 
@@ -74,7 +145,8 @@ def home():
 def health():
     return jsonify({
         "status": "healthy",
-        "application": "SmartStudy"
+        "application": "SmartStudy",
+        "database": "PostgreSQL" if USE_POSTGRES else "SQLite"
     })
 
 
@@ -86,25 +158,27 @@ def tasks():
     cursor = connection.cursor()
 
     if request.method == "POST":
-        data = request.get_json() or {}
 
+        data = request.get_json() or {}
         title = data.get("title", "").strip()
 
         if not title:
             connection.close()
             return jsonify({"error": "Task title is required"}), 400
 
-        cursor.execute("""
+        execute(cursor, """
             INSERT INTO tasks (title, priority, due_date)
-            VALUES (?, ?, ?)
+            VALUES (%s, %s, %s)
+            RETURNING id
         """, (
             title,
             data.get("priority", "Medium"),
             data.get("due_date")
         ))
 
+        task_id = cursor.fetchone()["id"]
+
         connection.commit()
-        task_id = cursor.lastrowid
         connection.close()
 
         return jsonify({
@@ -112,10 +186,10 @@ def tasks():
             "id": task_id
         }), 201
 
-    cursor.execute("SELECT * FROM tasks ORDER BY id DESC")
+    execute(cursor, "SELECT * FROM tasks ORDER BY id DESC")
     result = [dict(row) for row in cursor.fetchall()]
-    connection.close()
 
+    connection.close()
     return jsonify(result)
 
 
@@ -127,20 +201,26 @@ def manage_task(task_id):
     cursor = connection.cursor()
 
     if request.method == "PATCH":
+
         data = request.get_json() or {}
 
-        cursor.execute("""
+        completed = data.get("completed")
+
+        if isinstance(completed, bool):
+            completed = int(completed)
+
+        execute(cursor, """
             UPDATE tasks
-            SET title = COALESCE(?, title),
-                priority = COALESCE(?, priority),
-                due_date = COALESCE(?, due_date),
-                completed = COALESCE(?, completed)
-            WHERE id = ?
+            SET title = COALESCE(%s, title),
+                priority = COALESCE(%s, priority),
+                due_date = COALESCE(%s, due_date),
+                completed = COALESCE(%s, completed)
+            WHERE id = %s
         """, (
             data.get("title"),
             data.get("priority"),
             data.get("due_date"),
-            data.get("completed"),
+            completed,
             task_id
         ))
 
@@ -153,7 +233,12 @@ def manage_task(task_id):
         connection.close()
         return jsonify({"message": "Task updated successfully"})
 
-    cursor.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+    execute(
+        cursor,
+        "DELETE FROM tasks WHERE id = %s",
+        (task_id,)
+    )
+
     connection.commit()
 
     if cursor.rowcount == 0:
@@ -172,6 +257,7 @@ def subjects():
     cursor = connection.cursor()
 
     if request.method == "POST":
+
         data = request.get_json() or {}
         name = data.get("name", "").strip()
 
@@ -180,16 +266,19 @@ def subjects():
             return jsonify({"error": "Subject name is required"}), 400
 
         try:
-            cursor.execute(
-                "INSERT INTO subjects (name) VALUES (?)",
+            execute(
+                cursor,
+                "INSERT INTO subjects (name) VALUES (%s) RETURNING id",
                 (name,)
             )
+
+            subject_id = cursor.fetchone()["id"]
             connection.commit()
-        except sqlite3.IntegrityError:
+
+        except INTEGRITY_ERRORS:
             connection.close()
             return jsonify({"error": "Subject already exists"}), 409
 
-        subject_id = cursor.lastrowid
         connection.close()
 
         return jsonify({
@@ -197,10 +286,10 @@ def subjects():
             "id": subject_id
         }), 201
 
-    cursor.execute("SELECT * FROM subjects ORDER BY id DESC")
+    execute(cursor, "SELECT * FROM subjects ORDER BY id DESC")
     result = [dict(row) for row in cursor.fetchall()]
-    connection.close()
 
+    connection.close()
     return jsonify(result)
 
 
@@ -211,7 +300,12 @@ def delete_subject(subject_id):
     connection = get_db()
     cursor = connection.cursor()
 
-    cursor.execute("DELETE FROM subjects WHERE id = ?", (subject_id,))
+    execute(
+        cursor,
+        "DELETE FROM subjects WHERE id = %s",
+        (subject_id,)
+    )
+
     connection.commit()
 
     if cursor.rowcount == 0:
@@ -230,6 +324,7 @@ def sessions():
     cursor = connection.cursor()
 
     if request.method == "POST":
+
         data = request.get_json() or {}
 
         try:
@@ -242,16 +337,18 @@ def sessions():
             connection.close()
             return jsonify({"error": "Duration must be positive"}), 400
 
-        cursor.execute("""
+        execute(cursor, """
             INSERT INTO study_sessions (subject, duration)
-            VALUES (?, ?)
+            VALUES (%s, %s)
+            RETURNING id
         """, (
             data.get("subject", "General Study"),
             duration
         ))
 
+        session_id = cursor.fetchone()["id"]
+
         connection.commit()
-        session_id = cursor.lastrowid
         connection.close()
 
         return jsonify({
@@ -259,10 +356,14 @@ def sessions():
             "id": session_id
         }), 201
 
-    cursor.execute("SELECT * FROM study_sessions ORDER BY id DESC")
-    result = [dict(row) for row in cursor.fetchall()]
-    connection.close()
+    execute(
+        cursor,
+        "SELECT * FROM study_sessions ORDER BY id DESC"
+    )
 
+    result = [dict(row) for row in cursor.fetchall()]
+
+    connection.close()
     return jsonify(result)
 
 
@@ -274,6 +375,7 @@ def goals():
     cursor = connection.cursor()
 
     if request.method == "POST":
+
         data = request.get_json() or {}
 
         try:
@@ -284,30 +386,44 @@ def goals():
 
         if not 1 <= target <= 12:
             connection.close()
-            return jsonify({"error": "Goal must be between 1 and 12 hours"}), 400
+            return jsonify({
+                "error": "Goal must be between 1 and 12 hours"
+            }), 400
 
         cursor.execute("DELETE FROM daily_goals")
-        cursor.execute(
-            "INSERT INTO daily_goals (target_hours) VALUES (?)",
+
+        execute(
+            cursor,
+            "INSERT INTO daily_goals (target_hours) VALUES (%s)",
             (target,)
         )
 
         connection.commit()
         connection.close()
 
-        return jsonify({"message": "Daily goal saved successfully"})
+        return jsonify({
+            "message": "Daily goal saved successfully"
+        })
 
-    cursor.execute("SELECT * FROM daily_goals ORDER BY id DESC LIMIT 1")
+    execute(
+        cursor,
+        "SELECT * FROM daily_goals ORDER BY id DESC LIMIT 1"
+    )
+
     result = cursor.fetchone()
     connection.close()
 
     return jsonify(dict(result) if result else {"target_hours": 2})
 
 
-# INITIALIZE DATABASE FOR GUNICORN AND LOCAL RUNNING
+# INITIALIZE DATABASE
 initialize_database()
 
-print("🎓 SmartStudy Database Ready!")
+print(
+    "🎓 SmartStudy Database Ready!",
+    "PostgreSQL" if USE_POSTGRES else "SQLite"
+)
+
 
 # START SERVER
 if __name__ == "__main__":
