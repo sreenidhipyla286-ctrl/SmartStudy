@@ -1,59 +1,348 @@
- 
+
 "use strict";
 
 // =====================================
-// SMARTSTUDY 2.0 - FULL STACK JAVASCRIPT
+// SMARTSTUDY 3.0 - ACCOUNT-BASED VERSION
 // =====================================
 
 const API_URL = "https://smartstudy-backend-nidhi.onrender.com/api";
 
-const STORAGE_KEYS = {
-    tasks: "smartStudyTasks",
-    subjects: "smartStudySubjects",
-    timetable: "smartStudyTimetable",
-    sessions: "smartStudyCompletedSessions",
-    minutes: "smartStudyMinutes",
-    dailyGoal: "smartStudyDailyGoal",
-    dailyRecords: "smartStudyDailyRecords"
-};
+const AUTH_TOKEN_KEY = "smartStudyAuthToken";
+const AUTH_USER_KEY = "smartStudyAuthUser";
+
+let authToken = localStorage.getItem(AUTH_TOKEN_KEY);
+let currentUser = null;
+
+// =====================================
+// 1. API AND AUTHENTICATION
+// =====================================
 
 async function apiRequest(endpoint, method = "GET", data = null) {
-    const options = {
-        method,
-        headers: { "Content-Type": "application/json" }
+    const headers = {
+        "Content-Type": "application/json"
     };
+
+    if (authToken) {
+        headers.Authorization = "Bearer " + authToken;
+    }
+
+    const options = { method, headers };
 
     if (data !== null) {
         options.body = JSON.stringify(data);
     }
 
-    const response = await fetch(API_URL + endpoint, options);
-    const result = await response.json();
+    let response;
+
+    try {
+        response = await fetch(API_URL + endpoint, options);
+    } catch {
+        throw new Error("Cannot connect to SmartStudy. Please check your internet connection.");
+    }
+
+    let result;
+
+    try {
+        result = await response.json();
+    } catch {
+        throw new Error("The server returned an invalid response.");
+    }
 
     if (!response.ok) {
+        if (response.status === 401 && authToken) {
+            handleExpiredSession();
+        }
+
         throw new Error(result.error || "Something went wrong.");
     }
 
     return result;
 }
 
-function readStorage(key, fallback) {
-    try {
-        const value = localStorage.getItem(key);
-        return value === null ? fallback : JSON.parse(value);
-    } catch {
-        return fallback;
+function saveAuth(token, user) {
+    authToken = token;
+    currentUser = user;
+
+    localStorage.setItem(AUTH_TOKEN_KEY, token);
+    localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
+}
+
+function clearAuth() {
+    authToken = null;
+    currentUser = null;
+
+    localStorage.removeItem(AUTH_TOKEN_KEY);
+    localStorage.removeItem(AUTH_USER_KEY);
+}
+
+function showDashboard() {
+    const authScreen = document.getElementById("authScreen");
+    const dashboard = document.getElementById("dashboardApp") ||
+        document.querySelector(".dashboard");
+
+    if (authScreen) authScreen.hidden = true;
+    if (dashboard) {
+        dashboard.hidden = false;
+        dashboard.style.display = "";
+    }
+
+    const welcomeName = document.getElementById("welcomeName");
+    const profileInitial = document.getElementById("profileInitial");
+
+    if (currentUser) {
+        if (welcomeName) {
+            welcomeName.textContent = currentUser.name;
+        }
+
+        if (profileInitial) {
+            profileInitial.textContent =
+                currentUser.name.charAt(0).toUpperCase();
+        }
     }
 }
 
-function writeStorage(key, value) {
-    try {
-        localStorage.setItem(key, JSON.stringify(value));
-    } catch (error) {
-        console.error(error);
-        showToast("Could not save browser data.", "error");
+function showAuthScreen() {
+    const authScreen = document.getElementById("authScreen");
+    const dashboard = document.getElementById("dashboardApp") ||
+        document.querySelector(".dashboard");
+
+    if (authScreen) authScreen.hidden = false;
+    if (dashboard) {
+        dashboard.hidden = true;
+        dashboard.style.display = "";
     }
 }
+
+function handleExpiredSession() {
+    clearAuth();
+
+    if (timerInterval !== null) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+    }
+
+    showAuthScreen();
+}
+
+function showAuthMessage(message) {
+    const element = document.getElementById("authError");
+
+    if (element) {
+        element.textContent = message;
+        element.hidden = false;
+    } else {
+        showToast(message, "error");
+    }
+}
+
+function clearAuthMessage() {
+    const element = document.getElementById("authError");
+
+    if (element) {
+        element.textContent = "";
+        element.hidden = true;
+    }
+}
+
+function setAuthLoading(form, loading) {
+    const button = form.querySelector('button[type="submit"]');
+
+    if (!button) return;
+
+    if (loading) {
+        button.dataset.originalText = button.textContent;
+        button.textContent = "Please wait...";
+        button.disabled = true;
+    } else {
+        button.textContent = button.dataset.originalText || "Submit";
+        button.disabled = false;
+    }
+}
+
+function showLogin() {
+    const loginForm = document.getElementById("loginForm");
+    const registerForm = document.getElementById("registerForm");
+
+    if (loginForm) loginForm.hidden = false;
+    if (registerForm) registerForm.hidden = true;
+
+    const heading = document.getElementById("authHeading");
+    const description = document.getElementById("authDescription");
+
+    if (heading) heading.textContent = "Welcome back!";
+    if (description) description.textContent = "Log in to continue your study journey.";
+
+    clearAuthMessage();
+}
+
+function showRegister() {
+    const loginForm = document.getElementById("loginForm");
+    const registerForm = document.getElementById("registerForm");
+
+    if (loginForm) loginForm.hidden = true;
+    if (registerForm) registerForm.hidden = false;
+
+    const heading = document.getElementById("authHeading");
+    const description = document.getElementById("authDescription");
+
+    if (heading) heading.textContent = "Create your account";
+    if (description) description.textContent = "Start building your study routine today.";
+
+    clearAuthMessage();
+}
+
+function getFormField(form, name, fallbackId) {
+    if (!form) return null;
+
+    // Match the exact IDs used in the current index.html.
+    const formFieldIds = {
+        loginForm: {
+            email: "loginEmail",
+            password: "loginPassword"
+        },
+        registerForm: {
+            name: "authName",
+            email: "authEmail",
+            password: "authPassword"
+        }
+    };
+
+    const exactId = formFieldIds[form.id]?.[name] || fallbackId;
+    const exactField = exactId ? document.getElementById(exactId) : null;
+
+    if (exactField && form.contains(exactField)) {
+        return exactField;
+    }
+
+    return (
+        form.querySelector(`input[name="${name}"]`) ||
+        form.querySelector(`input[type="${name}"]`) ||
+        form.querySelector(`select[name="${name}"]`)
+    );
+}
+
+async function loginUser(event) {
+    event.preventDefault();
+
+    const form = event.currentTarget;
+    clearAuthMessage();
+
+    const emailField = getFormField(form, "email", "authEmail");
+    const passwordField = getFormField(form, "password", "authPassword");
+
+    const email = emailField ? emailField.value.trim() : "";
+    const password = passwordField ? passwordField.value : "";
+
+    if (!email || !password) {
+        showAuthMessage("Please enter your email and password.");
+        return;
+    }
+
+    setAuthLoading(form, true);
+
+    try {
+        const result = await apiRequest("/auth/login", "POST", {
+            email,
+            password
+        });
+
+        saveAuth(result.token, result.user);
+
+        form.reset();
+
+        showDashboard();
+        await loadBackendData();
+
+        showToast("Welcome back, " + result.user.name + "! 💜");
+    } catch (error) {
+        showAuthMessage(error.message);
+    } finally {
+        setAuthLoading(form, false);
+    }
+}
+
+async function registerUser(event) {
+    event.preventDefault();
+
+    const form = event.currentTarget;
+    clearAuthMessage();
+
+    const nameField = getFormField(form, "name", "authName");
+    const emailField = getFormField(form, "email", "authEmail");
+    const passwordField = getFormField(form, "password", "authPassword");
+
+    const name = nameField ? nameField.value.trim() : "";
+    const email = emailField ? emailField.value.trim() : "";
+    const password = passwordField ? passwordField.value : "";
+
+    if (!name || !email || !password) {
+        showAuthMessage("Please fill in all fields.");
+        return;
+    }
+
+    if (password.length < 8) {
+        showAuthMessage("Password must contain at least 8 characters.");
+        return;
+    }
+
+    setAuthLoading(form, true);
+
+    try {
+        const result = await apiRequest("/auth/register", "POST", {
+            name,
+            email,
+            password
+        });
+
+        saveAuth(result.token, result.user);
+
+        form.reset();
+
+        showDashboard();
+        await loadBackendData();
+
+        showToast("Your SmartStudy account is ready! 🎓");
+    } catch (error) {
+        showAuthMessage(error.message);
+    } finally {
+        setAuthLoading(form, false);
+    }
+}
+
+function logoutUser() {
+    if (!window.confirm("Are you sure you want to log out?")) return;
+
+    if (timerInterval !== null) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+    }
+
+    clearAuth();
+
+    tasks = [];
+    subjects = [];
+    sessions = [];
+    studySessions = [];
+    dailyRecords = {};
+
+    completedSessions = 0;
+    totalStudyMinutes = 0;
+    dailyGoalHours = 2;
+
+    remainingTime = focusDuration;
+    isBreak = false;
+
+    closeTaskModal();
+
+    showAuthScreen();
+    showLogin();
+
+    showToast("You have been logged out.");
+}
+
+// =====================================
+// 2. GENERAL HELPERS
+// =====================================
 
 function showToast(message, type = "success") {
     const container = document.getElementById("toastContainer");
@@ -62,6 +351,7 @@ function showToast(message, type = "success") {
     const toast = document.createElement("div");
     toast.className = "toast " + type;
     toast.textContent = message;
+
     container.appendChild(toast);
 
     window.setTimeout(() => toast.remove(), 3000);
@@ -69,6 +359,7 @@ function showToast(message, type = "success") {
 
 function getTodayDate() {
     const today = new Date();
+
     return today.getFullYear() + "-" +
         String(today.getMonth() + 1).padStart(2, "0") + "-" +
         String(today.getDate()).padStart(2, "0");
@@ -106,20 +397,18 @@ function formatDate(value) {
 }
 
 // =====================================
-// 1. TASK MANAGEMENT
+// 3. TASK MANAGEMENT
 // =====================================
 
 let tasks = [];
 let currentTaskFilter = "all";
 let editingTaskIndex = null;
 
-function saveTasks() {
-    writeStorage(STORAGE_KEYS.tasks, tasks);
-}
-
 function updateTaskCount() {
-    const completed = tasks.filter(task => task.completed).length;
-    document.getElementById("completedTaskCount").textContent = completed;
+    const element = document.getElementById("completedTaskCount");
+    if (!element) return;
+
+    element.textContent = tasks.filter(task => task.completed).length;
 }
 
 function updateFilterButtons() {
@@ -133,8 +422,13 @@ function updateFilterButtons() {
 
 function displayTasks() {
     const taskList = document.getElementById("taskList");
-    const search = document.getElementById("taskSearch").value.trim().toLowerCase();
-    const sort = document.getElementById("taskSort").value;
+    if (!taskList) return;
+
+    const searchElement = document.getElementById("taskSearch");
+    const sortElement = document.getElementById("taskSort");
+
+    const search = searchElement ? searchElement.value.trim().toLowerCase() : "";
+    const sort = sortElement ? sortElement.value : "";
 
     taskList.innerHTML = "";
 
@@ -161,6 +455,7 @@ function displayTasks() {
         filteredTasks.sort((a, b) => {
             if (!a.task.dueDate) return 1;
             if (!b.task.dueDate) return -1;
+
             return a.task.dueDate.localeCompare(b.task.dueDate);
         });
     } else if (sort === "alphabetical") {
@@ -194,12 +489,11 @@ function displayTasks() {
             const previousValue = task.completed;
             task.completed = checkbox.checked;
 
-            saveTasks();
             displayTasks();
 
             try {
                 await apiRequest("/tasks/" + task.id, "PATCH", {
-                    completed: task.completed ? 1 : 0
+                    completed: task.completed
                 });
 
                 showToast(task.completed
@@ -208,7 +502,6 @@ function displayTasks() {
                 );
             } catch (error) {
                 task.completed = previousValue;
-                saveTasks();
                 displayTasks();
                 showToast(error.message, "error");
             }
@@ -269,8 +562,8 @@ function displayTasks() {
             try {
                 await apiRequest("/tasks/" + task.id, "DELETE");
 
-                tasks.splice(index, 1);
-                saveTasks();
+                tasks = tasks.filter(item => item.id !== task.id);
+
                 displayTasks();
                 showToast("Task deleted.");
             } catch (error) {
@@ -325,8 +618,6 @@ async function addTask() {
             dueDate
         });
 
-        saveTasks();
-
         input.value = "";
         dueDateInput.value = "";
         priorityInput.value = "Medium";
@@ -335,7 +626,7 @@ async function addTask() {
         updateFilterButtons();
         displayTasks();
 
-        showToast("Task saved to database!");
+        showToast("Task saved to your account!");
         input.focus();
     } catch (error) {
         showToast(error.message, "error");
@@ -360,6 +651,7 @@ function openTaskModal(index) {
 
 function closeTaskModal() {
     const modal = document.getElementById("taskModal");
+    if (!modal) return;
 
     modal.classList.remove("open");
     modal.setAttribute("aria-hidden", "true");
@@ -387,8 +679,8 @@ async function saveTaskEdit(event) {
         return;
     }
 
-    if (tasks.some((item, index) =>
-        index !== editingTaskIndex &&
+    if (tasks.some(item =>
+        item.id !== task.id &&
         item.name.toLowerCase() === name.toLowerCase()
     )) {
         showToast("Another task already has that name.", "error");
@@ -411,11 +703,10 @@ async function saveTaskEdit(event) {
         task.priority = priorityInput.value;
         task.dueDate = dueDate;
 
-        saveTasks();
         closeTaskModal();
         displayTasks();
 
-        showToast("Task updated in database!");
+        showToast("Task updated!");
     } catch (error) {
         showToast(error.message, "error");
     }
@@ -428,17 +719,15 @@ function filterTasks(filter) {
 }
 
 // =====================================
-// 2. SUBJECT MANAGEMENT
+// 4. SUBJECT MANAGEMENT
 // =====================================
 
 let subjects = [];
 
-function saveSubjects() {
-    writeStorage(STORAGE_KEYS.subjects, subjects);
-}
-
 function displaySubjects() {
     const subjectList = document.getElementById("subjectList");
+    if (!subjectList) return;
+
     subjectList.innerHTML = "";
 
     if (subjects.length === 0) {
@@ -448,7 +737,7 @@ function displaySubjects() {
         subjectList.appendChild(empty);
     }
 
-    subjects.forEach((subject, index) => {
+    subjects.forEach(subject => {
         const card = document.createElement("div");
         card.className = "subject-card";
 
@@ -471,7 +760,7 @@ function displaySubjects() {
         progressButton.type = "button";
         progressButton.textContent = "Update Progress";
 
-        progressButton.addEventListener("click", () => {
+        progressButton.addEventListener("click", async () => {
             const value = window.prompt(
                 "Enter progress for " + subject.name + " (0–100):",
                 subject.progress
@@ -489,13 +778,22 @@ function displaySubjects() {
                 return;
             }
 
-            subjects[index].progress = Math.round(Number(value));
+            const newProgress = Math.round(Number(value));
 
-            saveSubjects();
-            displaySubjects();
-            updateAnalytics();
+            try {
+                await apiRequest("/subjects/" + subject.id, "PATCH", {
+                    progress: newProgress
+                });
 
-            showToast("Subject progress updated!");
+                subject.progress = newProgress;
+
+                displaySubjects();
+                updateAnalytics();
+
+                showToast("Subject progress saved!");
+            } catch (error) {
+                showToast(error.message, "error");
+            }
         });
 
         const deleteButton = document.createElement("button");
@@ -509,12 +807,12 @@ function displaySubjects() {
             try {
                 await apiRequest("/subjects/" + subject.id, "DELETE");
 
-                subjects.splice(index, 1);
-                saveSubjects();
+                subjects = subjects.filter(item => item.id !== subject.id);
+
                 displaySubjects();
                 updateAnalytics();
 
-                showToast("Subject removed from database.");
+                showToast("Subject removed.");
             } catch (error) {
                 showToast(error.message, "error");
             }
@@ -524,7 +822,8 @@ function displaySubjects() {
         subjectList.appendChild(card);
     });
 
-    document.getElementById("totalSubjects").textContent = subjects.length;
+    const total = document.getElementById("totalSubjects");
+    if (total) total.textContent = subjects.length;
 }
 
 async function addSubject() {
@@ -553,13 +852,12 @@ async function addSubject() {
             progress: 0
         });
 
-        saveSubjects();
         input.value = "";
 
         displaySubjects();
         updateAnalytics();
 
-        showToast("Subject saved to database!");
+        showToast("Subject saved to your account!");
         input.focus();
     } catch (error) {
         showToast(error.message, "error");
@@ -567,31 +865,20 @@ async function addSubject() {
 }
 
 // =====================================
-// 3. TIMETABLE MANAGEMENT
+// 5. TIMETABLE MANAGEMENT
 // =====================================
 
-let sessions = readStorage(STORAGE_KEYS.timetable, []);
-
-if (!Array.isArray(sessions)) sessions = [];
-
-sessions = sessions.filter(session =>
-    session &&
-    typeof session.subject === "string" &&
-    typeof session.day === "string" &&
-    typeof session.time === "string"
-);
+let sessions = [];
 
 const daysOfWeek = [
     "Monday", "Tuesday", "Wednesday", "Thursday",
     "Friday", "Saturday", "Sunday"
 ];
 
-function saveSessions() {
-    writeStorage(STORAGE_KEYS.timetable, sessions);
-}
-
 function displaySessions() {
     const list = document.getElementById("timetableList");
+    if (!list) return;
+
     list.innerHTML = "";
 
     if (sessions.length === 0) {
@@ -621,8 +908,6 @@ function displaySessions() {
         dayContainer.appendChild(heading);
 
         daySessions.forEach(session => {
-            const originalIndex = sessions.indexOf(session);
-
             const card = document.createElement("div");
             card.className = "session-card";
 
@@ -649,14 +934,19 @@ function displaySessions() {
             removeButton.className = "delete-btn";
             removeButton.textContent = "Remove";
 
-            removeButton.addEventListener("click", () => {
+            removeButton.addEventListener("click", async () => {
                 if (!window.confirm("Remove this timetable session?")) return;
 
-                sessions.splice(originalIndex, 1);
-                saveSessions();
-                displaySessions();
+                try {
+                    await apiRequest("/timetable/" + session.id, "DELETE");
 
-                showToast("Session removed.");
+                    sessions = sessions.filter(item => item.id !== session.id);
+
+                    displaySessions();
+                    showToast("Timetable session removed.");
+                } catch (error) {
+                    showToast(error.message, "error");
+                }
             });
 
             card.append(details, removeButton);
@@ -667,7 +957,7 @@ function displaySessions() {
     });
 }
 
-function addSession() {
+async function addSession() {
     const subjectInput = document.getElementById("sessionSubject");
     const dayInput = document.getElementById("sessionDay");
     const timeInput = document.getElementById("sessionTime");
@@ -695,19 +985,33 @@ function addSession() {
         return;
     }
 
-    sessions.push({ subject, day, time });
+    try {
+        const result = await apiRequest("/timetable", "POST", {
+            subject,
+            day,
+            time
+        });
 
-    saveSessions();
-    subjectInput.value = "";
-    dayInput.value = "";
-    timeInput.value = "";
+        sessions.push({
+            id: result.id,
+            subject,
+            day,
+            time
+        });
 
-    displaySessions();
-    showToast("Study session added!");
+        subjectInput.value = "";
+        dayInput.value = "";
+        timeInput.value = "";
+
+        displaySessions();
+        showToast("Timetable session saved!");
+    } catch (error) {
+        showToast(error.message, "error");
+    }
 }
 
 // =====================================
-// 4. ANALYTICS
+// 6. ANALYTICS
 // =====================================
 
 function updateAnalytics() {
@@ -718,59 +1022,75 @@ function updateAnalytics() {
         ? Math.round((completedTasks / totalTasks) * 100)
         : 0;
 
-    document.getElementById("overallProgress").textContent = percentage + "%";
-    document.getElementById("overallProgressFill").style.width = percentage + "%";
-
-    document.getElementById("taskProgressText").textContent =
-        completedTasks + " of " + totalTasks + " tasks completed";
-
-    document.getElementById("analyticsSubjectCount").textContent = subjects.length;
-
+    const overallProgress = document.getElementById("overallProgress");
+    const overallProgressFill = document.getElementById("overallProgressFill");
+    const taskProgressText = document.getElementById("taskProgressText");
+    const analyticsSubjectCount = document.getElementById("analyticsSubjectCount");
     const analyticsList = document.getElementById("subjectAnalyticsList");
-    analyticsList.innerHTML = "";
 
-    if (subjects.length === 0) {
-        const message = document.createElement("p");
-        message.className = "empty-message";
-        message.textContent = "Add subjects to see your progress.";
-        analyticsList.appendChild(message);
-    } else {
-        subjects.forEach(subject => {
-            const item = document.createElement("div");
-            item.className = "analytics-subject-item";
+    if (overallProgress) overallProgress.textContent = percentage + "%";
+    if (overallProgressFill) overallProgressFill.style.width = percentage + "%";
 
-            const details = document.createElement("div");
-            details.className = "analytics-subject-details";
-
-            const name = document.createElement("strong");
-            name.textContent = subject.name;
-
-            const percent = document.createElement("span");
-            percent.textContent = subject.progress + "%";
-
-            details.append(name, percent);
-
-            const bar = document.createElement("div");
-            bar.className = "analytics-subject-bar";
-
-            const fill = document.createElement("div");
-            fill.className = "analytics-subject-fill";
-            fill.style.width = subject.progress + "%";
-
-            bar.appendChild(fill);
-            item.append(details, bar);
-
-            analyticsList.appendChild(item);
-        });
+    if (taskProgressText) {
+        taskProgressText.textContent =
+            completedTasks + " of " + totalTasks + " tasks completed";
     }
 
-    document.querySelector(".progress-fill").style.width = percentage + "%";
-    document.querySelector(".progress > span").textContent =
-        percentage + "% completed";
+    if (analyticsSubjectCount) {
+        analyticsSubjectCount.textContent = subjects.length;
+    }
+
+    if (analyticsList) {
+        analyticsList.innerHTML = "";
+
+        if (subjects.length === 0) {
+            const message = document.createElement("p");
+            message.className = "empty-message";
+            message.textContent = "Add subjects to see your progress.";
+            analyticsList.appendChild(message);
+        } else {
+            subjects.forEach(subject => {
+                const item = document.createElement("div");
+                item.className = "analytics-subject-item";
+
+                const details = document.createElement("div");
+                details.className = "analytics-subject-details";
+
+                const name = document.createElement("strong");
+                name.textContent = subject.name;
+
+                const percent = document.createElement("span");
+                percent.textContent = subject.progress + "%";
+
+                details.append(name, percent);
+
+                const bar = document.createElement("div");
+                bar.className = "analytics-subject-bar";
+
+                const fill = document.createElement("div");
+                fill.className = "analytics-subject-fill";
+                fill.style.width = subject.progress + "%";
+
+                bar.appendChild(fill);
+                item.append(details, bar);
+
+                analyticsList.appendChild(item);
+            });
+        }
+    }
+
+    const progressFill = document.querySelector(".progress-fill");
+    const progressText = document.querySelector(".progress > span");
+
+    if (progressFill) progressFill.style.width = percentage + "%";
+
+    if (progressText) {
+        progressText.textContent = percentage + "% completed";
+    }
 }
 
 // =====================================
-// 5. POMODORO TIMER
+// 7. POMODORO TIMER
 // =====================================
 
 const focusDuration = 25 * 60;
@@ -780,28 +1100,64 @@ let remainingTime = focusDuration;
 let timerInterval = null;
 let isBreak = false;
 
-let completedSessions =
-    Number(localStorage.getItem(STORAGE_KEYS.sessions)) || 0;
-
-let totalStudyMinutes =
-    Number(localStorage.getItem(STORAGE_KEYS.minutes)) || 0;
-
-let dailyGoalHours =
-    Number(localStorage.getItem(STORAGE_KEYS.dailyGoal)) || 2;
-
-let dailyRecords = readStorage(STORAGE_KEYS.dailyRecords, {});
-
-if (!dailyRecords || typeof dailyRecords !== "object" || Array.isArray(dailyRecords)) {
-    dailyRecords = {};
-}
+let studySessions = [];
+let completedSessions = 0;
+let totalStudyMinutes = 0;
 
 function updateTimerDisplay() {
+    const element = document.getElementById("timerDisplay");
+    if (!element) return;
+
     const minutes = Math.floor(remainingTime / 60);
     const seconds = remainingTime % 60;
 
-    document.getElementById("timerDisplay").textContent =
+    element.textContent =
         String(minutes).padStart(2, "0") + ":" +
         String(seconds).padStart(2, "0");
+}
+
+function getSessionDateKey(session) {
+    if (!session.session_date) return getTodayDate();
+
+    const date = new Date(session.session_date);
+
+    if (Number.isNaN(date.getTime())) {
+        return getTodayDate();
+    }
+
+    return date.getFullYear() + "-" +
+        String(date.getMonth() + 1).padStart(2, "0") + "-" +
+        String(date.getDate()).padStart(2, "0");
+}
+
+let dailyRecords = {};
+
+function rebuildStudyStatistics() {
+    completedSessions = studySessions.length;
+
+    totalStudyMinutes = studySessions.reduce(
+        (total, session) => total + Number(session.duration || 0),
+        0
+    );
+
+    dailyRecords = {};
+
+    studySessions.forEach(session => {
+        const date = getSessionDateKey(session);
+        dailyRecords[date] =
+            (dailyRecords[date] || 0) + Number(session.duration || 0);
+    });
+
+    const count = document.getElementById("sessionCount");
+    if (count) count.textContent = completedSessions;
+
+    updateStudyHours();
+    updateDailyGoal();
+}
+
+async function loadStudyStatistics() {
+    studySessions = await apiRequest("/sessions");
+    rebuildStudyStatistics();
 }
 
 async function recordStudySession() {
@@ -810,57 +1166,50 @@ async function recordStudySession() {
             subject: "General Study",
             duration: 25
         });
+
+        await loadStudyStatistics();
+
+        showToast("Focus session saved to your account!");
     } catch (error) {
-        showToast("Session could not be saved to database: " + error.message, "error");
+        showToast("Session could not be saved: " + error.message, "error");
     }
 }
 
 function startTimer() {
     if (timerInterval !== null) return;
 
-    document.getElementById("timerMode").textContent =
-        isBreak ? "BREAK TIME" : "FOCUS SESSION";
+    const mode = document.getElementById("timerMode");
 
-    timerInterval = window.setInterval(() => {
+    if (mode) {
+        mode.textContent = isBreak ? "BREAK TIME" : "FOCUS SESSION";
+    }
+
+    timerInterval = window.setInterval(async () => {
         if (remainingTime > 0) {
             remainingTime--;
             updateTimerDisplay();
-        } else {
-            window.clearInterval(timerInterval);
-            timerInterval = null;
-
-            if (!isBreak) {
-                completedSessions++;
-                totalStudyMinutes += 25;
-
-                const today = getTodayDate();
-
-                dailyRecords[today] = (dailyRecords[today] || 0) + 25;
-
-                localStorage.setItem(STORAGE_KEYS.sessions, String(completedSessions));
-                localStorage.setItem(STORAGE_KEYS.minutes, String(totalStudyMinutes));
-
-                writeStorage(STORAGE_KEYS.dailyRecords, dailyRecords);
-
-                document.getElementById("sessionCount").textContent =
-                    completedSessions;
-
-                updateStudyHours();
-                updateDailyGoal();
-
-                recordStudySession();
-
-                showToast("Focus session complete! Time for a break.");
-            } else {
-                showToast("Break complete! Ready for another focus session?");
-            }
-
-            isBreak = false;
-            remainingTime = focusDuration;
-
-            document.getElementById("timerMode").textContent = "FOCUS SESSION";
-            updateTimerDisplay();
+            return;
         }
+
+        window.clearInterval(timerInterval);
+        timerInterval = null;
+
+        if (!isBreak) {
+            showToast("Focus session complete! 🎉");
+
+            await recordStudySession();
+
+            showToast("Time for a break! ☕");
+        } else {
+            showToast("Break complete! Ready for another focus session?");
+        }
+
+        isBreak = false;
+        remainingTime = focusDuration;
+
+        if (mode) mode.textContent = "FOCUS SESSION";
+
+        updateTimerDisplay();
     }, 1000);
 }
 
@@ -868,46 +1217,56 @@ function pauseTimer() {
     if (timerInterval !== null) {
         window.clearInterval(timerInterval);
         timerInterval = null;
+
         showToast("Timer paused.");
     }
 }
 
 function resetTimer() {
-    window.clearInterval(timerInterval);
-    timerInterval = null;
+    if (timerInterval !== null) {
+        window.clearInterval(timerInterval);
+    }
 
+    timerInterval = null;
     isBreak = false;
     remainingTime = focusDuration;
 
-    document.getElementById("timerMode").textContent = "FOCUS SESSION";
+    const mode = document.getElementById("timerMode");
+    if (mode) mode.textContent = "FOCUS SESSION";
 
     updateTimerDisplay();
     showToast("Focus timer reset.");
 }
 
 function startBreak() {
-    window.clearInterval(timerInterval);
-    timerInterval = null;
+    if (timerInterval !== null) {
+        window.clearInterval(timerInterval);
+    }
 
+    timerInterval = null;
     isBreak = true;
     remainingTime = breakDuration;
 
-    document.getElementById("timerMode").textContent = "BREAK TIME";
+    const mode = document.getElementById("timerMode");
+    if (mode) mode.textContent = "BREAK TIME";
 
     updateTimerDisplay();
     startTimer();
 }
 
 // =====================================
-// 6. DAILY GOALS AND STREAK
+// 8. DAILY GOALS AND STREAK
 // =====================================
 
+let dailyGoalHours = 2;
+
 async function saveDailyGoal() {
-    const value = Number(document.getElementById("dailyGoalInput").value);
+    const input = document.getElementById("dailyGoalInput");
+    const value = Number(input.value);
 
     if (!Number.isInteger(value) || value < 1 || value > 12) {
         showToast("Please enter a whole number between 1 and 12 hours.", "error");
-        document.getElementById("dailyGoalInput").focus();
+        input.focus();
         return;
     }
 
@@ -918,16 +1277,20 @@ async function saveDailyGoal() {
 
         dailyGoalHours = value;
 
-        localStorage.setItem(STORAGE_KEYS.dailyGoal, String(dailyGoalHours));
-
         updateDailyGoal();
-        showToast("Daily goal saved to database!");
+        showToast("Daily goal saved to your account!");
     } catch (error) {
         showToast(error.message, "error");
     }
 }
 
 function updateDailyGoal() {
+    const input = document.getElementById("dailyGoalInput");
+    const progressText = document.getElementById("dailyGoalProgress");
+    const fill = document.getElementById("dailyGoalFill");
+    const timeText = document.getElementById("dailyGoalTime");
+    const message = document.getElementById("goalMessage");
+
     const todayMinutes = Number(dailyRecords[getTodayDate()]) || 0;
     const targetMinutes = dailyGoalHours * 60;
 
@@ -936,22 +1299,22 @@ function updateDailyGoal() {
         Math.round((todayMinutes / targetMinutes) * 100)
     );
 
-    document.getElementById("dailyGoalInput").value = dailyGoalHours;
-    document.getElementById("dailyGoalProgress").textContent = percentage + "%";
+    if (input) input.value = dailyGoalHours;
+    if (progressText) progressText.textContent = percentage + "%";
+    if (fill) fill.style.width = percentage + "%";
 
-    document.getElementById("dailyGoalFill").style.width = percentage + "%";
+    if (timeText) {
+        timeText.textContent = todayMinutes + " / " + targetMinutes + " min";
+    }
 
-    document.getElementById("dailyGoalTime").textContent =
-        todayMinutes + " / " + targetMinutes + " min";
-
-    const message = document.getElementById("goalMessage");
-
-    if (percentage >= 100) {
-        message.textContent = "🎉 Daily goal completed! Amazing work!";
-    } else if (percentage >= 50) {
-        message.textContent = "You're halfway there. Keep going!";
-    } else {
-        message.textContent = "Every minute counts. Keep building your focus!";
+    if (message) {
+        if (percentage >= 100) {
+            message.textContent = "🎉 Daily goal completed! Amazing work!";
+        } else if (percentage >= 50) {
+            message.textContent = "You're halfway there. Keep going!";
+        } else {
+            message.textContent = "Every minute counts. Keep building your focus!";
+        }
     }
 
     updateStudyStreak();
@@ -978,34 +1341,47 @@ function updateStudyStreak() {
             String(previousDate.getDate()).padStart(2, "0");
     }
 
-    document.getElementById("studyStreak").textContent =
-        streak + (streak === 1 ? " Day" : " Days");
+    const element = document.getElementById("studyStreak");
+
+    if (element) {
+        element.textContent = streak + (streak === 1 ? " Day" : " Days");
+    }
 }
 
 // =====================================
-// 7. STUDY HOURS
+// 9. STUDY HOURS
 // =====================================
 
 function updateStudyHours() {
+    const element = document.getElementById("studyHours");
+    if (!element) return;
+
     const hours = Math.floor(totalStudyMinutes / 60);
     const minutes = totalStudyMinutes % 60;
 
-    document.getElementById("studyHours").textContent =
-        hours > 0
-            ? hours + " hr " + minutes + " min"
-            : minutes + " min";
+    element.textContent = hours > 0
+        ? hours + " hr " + minutes + " min"
+        : minutes + " min";
 }
 
 // =====================================
-// 8. LOAD DATA FROM BACKEND
+// 10. LOAD ACCOUNT DATA
 // =====================================
 
 async function loadBackendData() {
     try {
-        const [taskData, subjectData, goalData] = await Promise.all([
+        const [
+            taskData,
+            subjectData,
+            goalData,
+            timetableData,
+            studyData
+        ] = await Promise.all([
             apiRequest("/tasks"),
             apiRequest("/subjects"),
-            apiRequest("/goals")
+            apiRequest("/goals"),
+            apiRequest("/timetable"),
+            apiRequest("/sessions")
         ]);
 
         tasks = taskData.map(task => ({
@@ -1016,91 +1392,193 @@ async function loadBackendData() {
             dueDate: task.due_date || ""
         }));
 
-        subjects = subjectData.map(subject => {
-            const oldSubject = readStorage(STORAGE_KEYS.subjects, [])
-                .find(item => item.name === subject.name);
+        subjects = subjectData.map(subject => ({
+            id: subject.id,
+            name: subject.name,
+            progress: Number(subject.progress) || 0
+        }));
 
-            return {
-                id: subject.id,
-                name: subject.name,
-                progress: oldSubject ? oldSubject.progress || 0 : 0
-            };
-        });
+        sessions = timetableData.map(session => ({
+            id: session.id,
+            subject: session.subject,
+            day: session.day,
+            time: session.time
+        }));
 
         dailyGoalHours = Number(goalData.target_hours) || 2;
 
-        saveTasks();
-        saveSubjects();
-
-        localStorage.setItem(STORAGE_KEYS.dailyGoal, String(dailyGoalHours));
+        studySessions = studyData;
+        rebuildStudyStatistics();
 
         displayTasks();
         displaySubjects();
+        displaySessions();
         updateAnalytics();
-        updateDailyGoal();
 
-        showToast("Connected to SmartStudy database! 💜");
+        showToast("Your personal SmartStudy data is loaded! 💜");
+
     } catch (error) {
         console.error("Backend connection failed:", error);
 
         showToast(
-            "Cannot connect to backend. Start Flask and refresh this page.",
+            "Could not load your data: " + error.message,
             "error"
         );
     }
 }
 
 // =====================================
-// 9. EVENT LISTENERS
+// 11. EVENT LISTENERS
 // =====================================
 
-document.getElementById("taskSearch").addEventListener("input", displayTasks);
-document.getElementById("taskSort").addEventListener("change", displayTasks);
+function initializeEventListeners() {
+    const loginForm = document.getElementById("loginForm");
+    const registerForm = document.getElementById("registerForm");
 
-document.getElementById("editTaskForm").addEventListener("submit", saveTaskEdit);
-
-document.getElementById("closeTaskModal").addEventListener("click", closeTaskModal);
-document.getElementById("cancelTaskEdit").addEventListener("click", closeTaskModal);
-
-document.getElementById("taskModal").addEventListener("click", event => {
-    if (event.target.id === "taskModal") closeTaskModal();
-});
-
-document.addEventListener("keydown", event => {
-    if (
-        event.key === "Escape" &&
-        document.getElementById("taskModal").classList.contains("open")
-    ) {
-        closeTaskModal();
+    if (loginForm) {
+        loginForm.addEventListener("submit", loginUser);
     }
-});
 
-document.getElementById("taskInput").addEventListener("keydown", event => {
-    if (event.key === "Enter") addTask();
-});
+    if (registerForm) {
+        registerForm.addEventListener("submit", registerUser);
+    }
 
-document.getElementById("subjectInput").addEventListener("keydown", event => {
-    if (event.key === "Enter") addSubject();
-});
+    const loginTab = document.getElementById("showLogin");
+    const registerTab = document.getElementById("showRegister");
 
-document.getElementById("sessionTime").addEventListener("keydown", event => {
-    if (event.key === "Enter") addSession();
-});
+    if (loginTab) {
+        loginTab.addEventListener("click", showLogin);
+    }
+
+    if (registerTab) {
+        registerTab.addEventListener("click", showRegister);
+    }
+
+    const logoutButton = document.getElementById("logoutButton");
+
+    if (logoutButton) {
+        logoutButton.addEventListener("click", logoutUser);
+    }
+
+    const taskSearch = document.getElementById("taskSearch");
+    if (taskSearch) taskSearch.addEventListener("input", displayTasks);
+
+    const taskSort = document.getElementById("taskSort");
+    if (taskSort) taskSort.addEventListener("change", displayTasks);
+
+    const editForm = document.getElementById("editTaskForm");
+    if (editForm) editForm.addEventListener("submit", saveTaskEdit);
+
+    const closeButton = document.getElementById("closeTaskModal");
+    if (closeButton) closeButton.addEventListener("click", closeTaskModal);
+
+    const cancelButton = document.getElementById("cancelTaskEdit");
+    if (cancelButton) cancelButton.addEventListener("click", closeTaskModal);
+
+    const modal = document.getElementById("taskModal");
+
+    if (modal) {
+        modal.addEventListener("click", event => {
+            if (event.target.id === "taskModal") closeTaskModal();
+        });
+    }
+
+    document.addEventListener("keydown", event => {
+        if (
+            event.key === "Escape" &&
+            modal &&
+            modal.classList.contains("open")
+        ) {
+            closeTaskModal();
+        }
+    });
+
+    const taskInput = document.getElementById("taskInput");
+
+    if (taskInput) {
+        taskInput.addEventListener("keydown", event => {
+            if (event.key === "Enter") addTask();
+        });
+    }
+
+    const subjectInput = document.getElementById("subjectInput");
+
+    if (subjectInput) {
+        subjectInput.addEventListener("keydown", event => {
+            if (event.key === "Enter") addSubject();
+        });
+    }
+
+    const sessionTime = document.getElementById("sessionTime");
+
+    if (sessionTime) {
+        sessionTime.addEventListener("keydown", event => {
+            if (event.key === "Enter") addSession();
+        });
+    }
+}
 
 // =====================================
-// 10. INITIALIZE SMARTSTUDY
+// 12. MAKE HTML BUTTON FUNCTIONS GLOBAL
 // =====================================
 
-sessions = readStorage(STORAGE_KEYS.timetable, []);
+window.addTask = addTask;
+window.addSubject = addSubject;
+window.addSession = addSession;
+window.filterTasks = filterTasks;
 
-if (!Array.isArray(sessions)) sessions = [];
+window.startTimer = startTimer;
+window.pauseTimer = pauseTimer;
+window.resetTimer = resetTimer;
+window.startBreak = startBreak;
 
-displaySessions();
+window.saveDailyGoal = saveDailyGoal;
 
-document.getElementById("sessionCount").textContent = completedSessions;
+window.showLogin = showLogin;
+window.showRegister = showRegister;
+window.logoutUser = logoutUser;
 
-updateStudyHours();
-updateTimerDisplay();
-updateDailyGoal();
+// =====================================
+// 13. START SMARTSTUDY
+// =====================================
 
-loadBackendData();
+async function initializeSmartStudy() {
+    initializeEventListeners();
+
+    updateTimerDisplay();
+
+    if (!authToken) {
+        showAuthScreen();
+        showLogin();
+        return;
+    }
+
+    try {
+        const user = await apiRequest("/auth/me");
+
+        currentUser = user;
+
+        localStorage.setItem(
+            AUTH_USER_KEY,
+            JSON.stringify(currentUser)
+        );
+
+        showDashboard();
+
+        await loadBackendData();
+
+    } catch (error) {
+        console.error("Authentication check failed:", error);
+
+        clearAuth();
+        showAuthScreen();
+        showLogin();
+    }
+}
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initializeSmartStudy);
+} else {
+    initializeSmartStudy();
+}
+

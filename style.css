@@ -353,4 +353,235 @@ button:active { transform: translateY(0); }
 }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+} 
+/* =========================================
+   SMARTSTUDY AUTHENTICATION
+========================================= */
+
+/* Ensure hidden elements stay hidden */
+[hidden] {
+    display: none !important;
+}
+
+/* Authentication background */
+.auth-screen {
+    min-height: 100vh;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 30px 18px;
+    background:
+        radial-gradient(circle at 15% 20%, rgba(167, 123, 255, 0.16), transparent 35%),
+        radial-gradient(circle at 85% 80%, rgba(120, 75, 220, 0.13), transparent 35%),
+        #100d19;
+}
+
+/* Authentication card */
+.auth-card {
+    width: 100%;
+    max-width: 440px;
+    padding: 42px 36px;
+    background: #1d1829;
+    border: 1px solid rgba(167, 123, 255, 0.18);
+    border-radius: 22px;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+    animation: authAppear 0.5s ease;
+}
+
+@keyframes authAppear {
+    from {
+        opacity: 0;
+        transform: translateY(18px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.auth-logo {
+    font-family: 'Manrope', sans-serif;
+    font-size: 25px;
+    font-weight: 800;
+    color: #c5a5ff;
+    margin-bottom: 34px;
+}
+
+.auth-card .section-kicker {
+    color: #a77bff;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+}
+
+.auth-card h1 {
+    color: #ffffff;
+    font-family: 'Manrope', sans-serif;
+    font-size: 29px;
+    font-weight: 800;
+    margin-bottom: 10px;
+}
+
+.auth-description {
+    color: #aaa1ba;
+    font-size: 14px;
+    line-height: 1.7;
+    margin-bottom: 27px;
+}
+
+/* Login / Signup tabs */
+.auth-tabs {
+    display: flex;
+    gap: 8px;
+    padding: 5px;
+    margin-bottom: 25px;
+    background: #100d19;
+    border-radius: 12px;
+}
+
+.auth-tab {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: #aaa1ba;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.25s ease;
+}
+
+.auth-tab.active {
+    background: #a77bff;
+    color: #ffffff;
+    box-shadow: 0 4px 15px rgba(167, 123, 255, 0.2);
+}
+
+/* Authentication forms */
+.auth-card form {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+}
+
+.auth-card label {
+    color: #e8e0f5;
+    font-size: 13px;
+    font-weight: 600;
+    margin-top: 8px;
+}
+
+.auth-card input {
+    width: 100%;
+    padding: 14px 15px;
+    color: #ffffff;
+    background: #100d19;
+    border: 1px solid #393047;
+    border-radius: 10px;
+    outline: none;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    transition: border-color 0.25s, box-shadow 0.25s;
+}
+
+.auth-card input::placeholder {
+    color: #766d86;
+}
+
+.auth-card input:focus {
+    border-color: #a77bff;
+    box-shadow: 0 0 0 3px rgba(167, 123, 255, 0.12);
+}
+
+.auth-submit {
+    width: 100%;
+    padding: 15px;
+    margin-top: 16px;
+    border: none;
+    border-radius: 11px;
+    background: linear-gradient(135deg, #a77bff, #8052db);
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.25s ease;
+}
+
+.auth-submit:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(167, 123, 255, 0.25);
+}
+
+.auth-message {
+    min-height: 20px;
+    margin-top: 14px;
+    color: #ff8585;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.auth-footer {
+    margin-top: 20px;
+    color: #9287a5;
+    font-size: 12px;
+    text-align: center;
+}
+
+/* =========================================
+   TOP BAR PROFILE AND LOGOUT
+========================================= */
+
+.topbar-profile {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.logout-button {
+    padding: 10px 15px;
+    color: #d8c5ff;
+    background: rgba(167, 123, 255, 0.10);
+    border: 1px solid rgba(167, 123, 255, 0.25);
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.25s ease;
+}
+
+.logout-button:hover {
+    color: #ffffff;
+    background: #8052db;
+    border-color: #8052db;
+}
+
+/* =========================================
+   RESPONSIVE AUTHENTICATION
+========================================= */
+
+@media (max-width: 500px) {
+    .auth-card {
+        padding: 32px 22px;
+        border-radius: 17px;
+    }
+
+    .auth-card h1 {
+        font-size: 25px;
+    }
+
+    .auth-logo {
+        font-size: 22px;
+    }
+
+    .topbar-profile {
+        gap: 8px;
+    }
+
+    .logout-button {
+        padding: 9px 10px;
+        font-size: 12px;
+    }
 }
